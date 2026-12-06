@@ -21,14 +21,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: 13011470c8c8d2c1faf02525795d5390fbf900ae
+          ref: 17bec817c77b0d120a16f4c9b2873706e2d2c622
           path: xian-js
 
       - name: Checkout compiler workspace dependency
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 83f8f4ea0977dce7f2f48f9eeb28f6b946ad5494
+          ref: 1534394452451267397286f8083b220dcfbb4717
           path: xian-contracting
 
       - name: Checkout workspace reporting tools
@@ -53,6 +53,10 @@ jobs:
       - name: Install xian-js dependencies
         working-directory: xian-js
         run: npm ci
+
+      - name: Audit xian-js npm dependencies
+        working-directory: xian-js
+        run: npm audit --include=dev --audit-level=info
 
       - name: Build xian-js packages
         working-directory: xian-js
