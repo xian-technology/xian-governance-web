@@ -62,6 +62,10 @@ jobs:
         working-directory: xian-governance-web
         run: npm ci
 
+      - name: Audit npm dependencies
+        working-directory: xian-governance-web
+        run: npm audit --include=dev --audit-level=info
+
       - name: Validate
         working-directory: xian-governance-web
         run: npm run validate
