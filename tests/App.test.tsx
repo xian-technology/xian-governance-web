@@ -374,6 +374,26 @@ describe("App", () => {
     expect(submit).toBeDisabled();
   });
 
+  it.each([[false, 120, 121], [true, 105, 106]])(
+    "requires a patch height based on the next block when emergency is %s",
+    async (emergency, tooSoon, earliest) => {
+      renderApp();
+      fireEvent.click(screen.getByRole("button", { name: "Create" }));
+      fireEvent.click(screen.getByRole("button", { name: /Protocol State Patch/ }));
+      await screen.findByText(/Earliest activation height/);
+      if (emergency) fireEvent.click(screen.getByRole("checkbox", { name: "Emergency threshold" }));
+      fireEvent.change(screen.getByRole("textbox", { name: "Patch id" }), { target: { value: "patch" } });
+      fireEvent.change(screen.getByRole("textbox", { name: "Bundle hash" }), { target: { value: "a".repeat(64) } });
+      const height = screen.getByRole("textbox", { name: "Activation height" });
+      const submit = screen.getByRole("button", { name: "Submit with wallet" });
+
+      fireEvent.change(height, { target: { value: String(tooSoon) } });
+      expect(submit).toBeDisabled();
+      fireEvent.change(height, { target: { value: String(earliest) } });
+      expect(submit).toBeEnabled();
+    },
+  );
+
   it("shows the error returned by the simulation API", async () => {
     const originalFetch = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {

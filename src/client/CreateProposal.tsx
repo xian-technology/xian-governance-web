@@ -82,11 +82,12 @@ export function CreateProposal({
   const voteSpec = useMemo(() => getVoteTypeSpec(voteType), [voteType]);
 
   const latestHeight = overview?.chain.latestHeight ?? null;
+  const nextHeight = latestHeight == null ? null : BigInt(latestHeight) + 1n;
   const minDelay = emergency
     ? overview?.governance.emergencyPatchDelayBlocks ?? null
     : overview?.governance.minPatchDelayBlocks ?? null;
   const minActivationHeight =
-    latestHeight != null && minDelay != null ? BigInt(latestHeight) + BigInt(minDelay) : null;
+    nextHeight != null && minDelay != null ? nextHeight + BigInt(minDelay) : null;
 
   function buildIntent(): CallIntent {
     if (template === "contract_call") {
@@ -116,10 +117,7 @@ export function CreateProposal({
         throw new Error("Patch id and activation height must match the bundle used to compute this hash.");
       }
       if (minActivationHeight != null && height < minActivationHeight) {
-        throw new Error(
-          `Activation height must be ≥ ${minActivationHeight} ` +
-            `(current height ${latestHeight} + min delay ${minDelay})`,
-        );
+        throw new Error(`Activation height must be ≥ ${minActivationHeight}.`);
       }
       return {
         contract: contracts.governanceContract,
@@ -320,7 +318,7 @@ export function CreateProposal({
           </label>
           {minActivationHeight != null ? (
             <div className="effect-note wide">
-              Earliest activation height: {minActivationHeight} (height {latestHeight} + min delay{" "}
+              Earliest activation height: {minActivationHeight} (next block {nextHeight} + min delay{" "}
               {minDelay}).
             </div>
           ) : null}
