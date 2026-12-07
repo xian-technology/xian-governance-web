@@ -33,6 +33,12 @@ interface CallIntent {
 
 type SimulationOutcome = { result: string } | { error: string };
 
+interface HashedBundle {
+  hash: string;
+  patchId: string;
+  activationHeight: string;
+}
+
 export function CreateProposal({
   networkId,
   overview,
@@ -61,6 +67,7 @@ export function CreateProposal({
   const [uri, setUri] = useState("");
   const [emergency, setEmergency] = useState(false);
   const [bundleJson, setBundleJson] = useState("");
+  const [hashedBundle, setHashedBundle] = useState<HashedBundle | null>(null);
 
   // validator_vote
   const [voteType, setVoteType] = useState(VOTE_TYPE_SPECS[0]!.value);
@@ -97,12 +104,17 @@ export function CreateProposal({
       };
     }
     if (template === "state_patch") {
-      if (!patchId.trim()) throw new Error("Patch id is required");
-      if (!bundleHash.trim()) throw new Error("Bundle hash is required");
+      const id = patchId.trim();
+      const hash = bundleHash.trim();
+      if (!id) throw new Error("Patch id is required");
+      if (!hash) throw new Error("Bundle hash is required");
       if (!/^\d+$/.test(activationHeight) || BigInt(activationHeight) <= 0n) {
         throw new Error("Activation height must be a positive integer");
       }
       const height = BigInt(activationHeight);
+      if (!matchesBundleIdentity(hashedBundle, hash, id, height)) {
+        throw new Error("Patch id and activation height must match the bundle used to compute this hash.");
+      }
       if (minActivationHeight != null && height < minActivationHeight) {
         throw new Error(
           `Activation height must be ≥ ${minActivationHeight} ` +
@@ -113,8 +125,8 @@ export function CreateProposal({
         contract: contracts.governanceContract,
         function: "propose_state_patch",
         kwargs: {
-          patch_id: patchId.trim(),
-          bundle_hash: bundleHash.trim(),
+          patch_id: id,
+          bundle_hash: hash,
           activation_height: parseContractJson(height.toString()),
           summary,
           uri,
@@ -149,6 +161,7 @@ export function CreateProposal({
     kwargsJson,
     patchId,
     bundleHash,
+    hashedBundle,
     activationHeight,
     uri,
     emergency,
@@ -329,9 +342,11 @@ export function CreateProposal({
                 try {
                   const bundle = parseStatePatchBundle(bundleJson);
                   const hash = computeStatePatchBundleHash(bundle);
+                  const height = String(bundle.activation_height);
+                  setHashedBundle({ hash, patchId: bundle.patch_id, activationHeight: height });
                   setBundleHash(hash);
-                  setPatchId((current) => current || bundle.patch_id);
-                  setActivationHeight((current) => current || String(bundle.activation_height));
+                  setPatchId(bundle.patch_id);
+                  setActivationHeight(height);
                   setError(null);
                 } catch (caught) {
                   setError(caught instanceof Error ? caught.message : "invalid bundle");
@@ -425,6 +440,10 @@ export function CreateProposal({
       </div>
     </section>
   );
+}
+
+function matchesBundleIdentity(bundle: HashedBundle | null, hash: string, patchId: string, height: bigint): boolean {
+  return bundle?.hash !== hash || (bundle.patchId === patchId && bundle.activationHeight === height.toString());
 }
 
 function ValidatorVoteFields({ spec }: { spec: VoteTypeSpec }) {
