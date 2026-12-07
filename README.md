@@ -131,6 +131,9 @@ power, the consecutive-miss jail threshold, the downtime slash, and the
 downtime unjail cooldown. A rejected preflight shows the chain's error before
 the operator decides whether to submit.
 
+**Simulate** displays the result for the current proposal call, network, and
+sender. Editing the call or changing its network or sender hides that result.
+
 ## Configuration
 
 Copy `.env.example` to `.env` when the local defaults are not enough:

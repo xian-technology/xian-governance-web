@@ -27,6 +27,10 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body)
   });
   if (!response.ok) {
+    const result: unknown = await response.json().catch(() => null);
+    if (isRecord(result) && typeof result.error === "string" && result.error) {
+      throw new Error(result.error);
+    }
     throw new Error(`${path} returned ${response.status}`);
   }
   return response.json() as Promise<T>;

@@ -31,6 +31,8 @@ interface CallIntent {
   kwargs: Record<string, unknown>;
 }
 
+type SimulationOutcome = { result: string } | { error: string };
+
 export function CreateProposal({
   networkId,
   overview,
@@ -67,7 +69,7 @@ export function CreateProposal({
 
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [simResult, setSimResult] = useState<string | null>(null);
+  const [simulation, setSimulation] = useState<{ key: string; outcome: SimulationOutcome } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const voteSpec = useMemo(() => getVoteTypeSpec(voteType), [voteType]);
@@ -158,28 +160,29 @@ export function CreateProposal({
     contracts.membershipContract
   ]);
 
+  const simulationBody = preview.intent && { sender: wallet.account ?? "governance-web", ...preview.intent };
+  const simulationKey = simulationBody && JSON.stringify([networkId, simulationBody]);
+  const currentSimulation = simulation?.key === simulationKey ? simulation.outcome : null;
+
   async function runSimulation() {
+    if (!simulationBody || !simulationKey) return;
     setError(null);
-    setSimResult(null);
+    setSimulation(null);
     setStatus(null);
+    setBusy(true);
     try {
-      const intent = buildIntent();
-      setBusy(true);
-      const result = await simulate(networkId, {
-        sender: wallet.account ?? "governance-web",
-        contract: intent.contract,
-        function: intent.function,
-        kwargs: intent.kwargs
-      });
-      setSimResult(JSON.stringify(result, null, 2));
+      const result = await simulate(networkId, simulationBody);
+      setSimulation({ key: simulationKey, outcome: { result: JSON.stringify(result, null, 2) } });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "simulation failed");
+      const error = caught instanceof Error ? caught.message : "simulation failed";
+      setSimulation({ key: simulationKey, outcome: { error } });
     } finally {
       setBusy(false);
     }
   }
 
   async function submit() {
+    if (!preview.intent) return;
     setError(null);
     setStatus(null);
     try {
@@ -187,12 +190,11 @@ export function CreateProposal({
         throw new Error("connect wallet first");
       }
       const signingChainId = resolveSigningChainId(wallet.chainId, overview?.chain.chainId);
-      const intent = buildIntent();
       setBusy(true);
       setStatus("Waiting for wallet approval…");
       const result = await sendGovernanceCall(wallet.wallet, {
         chainId: signingChainId,
-        ...intent
+        ...preview.intent
       });
       setStatus(`Submitted ${result.txHash ?? "transaction"}`);
       onSubmitted();
@@ -405,14 +407,16 @@ export function CreateProposal({
         ) : null}
       </div>
 
-      {simResult ? (
+      {currentSimulation && "result" in currentSimulation ? (
         <div className="notice success">
           <div>
             <strong>Simulation ok</strong>
-            <pre>{simResult}</pre>
+            <pre>{currentSimulation.result}</pre>
           </div>
         </div>
       ) : null}
+      {currentSimulation && "error" in currentSimulation
+        ? <div className="notice error">{currentSimulation.error}</div> : null}
       {status ? <div className="notice success">{status}</div> : null}
       {error ? <div className="notice error">{error}</div> : null}
       <div className="notice">

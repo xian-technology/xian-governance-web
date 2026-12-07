@@ -328,6 +328,46 @@ describe("App", () => {
     expect(screen.queryByText("Simulation ok")).not.toBeInTheDocument();
   });
 
+  it("only displays a successful simulation for the call that was simulated", async () => {
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/networks/local/simulate") {
+        return json({ status: 0, chi_used: 100 });
+      }
+      return originalFetch(input);
+    }));
+
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: /Validator Governance/ }));
+    const topic = screen.getByRole("textbox", { name: /topic/i });
+    fireEvent.change(topic, { target: { value: "first proposal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simulate" }));
+    expect(await screen.findByText("Simulation ok")).toBeInTheDocument();
+
+    fireEvent.change(topic, { target: { value: "different proposal" } });
+    expect(screen.queryByText("Simulation ok")).not.toBeInTheDocument();
+  });
+
+  it("shows the error returned by the simulation API", async () => {
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === "/api/networks/local/simulate") {
+        return json({ error: "Simulation request body is too large" }, 413);
+      }
+      return originalFetch(input);
+    }));
+
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: /Validator Governance/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: /topic/i }), {
+      target: { value: "test proposal" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Simulate" }));
+    expect(await screen.findByText("Simulation request body is too large")).toBeInTheDocument();
+  });
+
   it("identifies immutable recovery vote types in network settings", async () => {
     renderApp();
 
