@@ -102,7 +102,7 @@ export function resolveSigningChainId(
 
 /**
  * Submit a governance call through the injected wallet and fail unless the
- * transaction was admitted and executed successfully. The provider resolves
+ * transaction executed successfully in a committed block. The provider resolves
  * (rather than rejects) on CheckTx rejection and on failed execution.
  */
 export async function sendGovernanceCall(
@@ -129,7 +129,7 @@ export class GovernanceCallError extends Error {
 export function isConfirmedOutOfChi(error: unknown): boolean {
   if (!(error instanceof GovernanceCallError)) return false;
   const result = error.result;
-  return result.accepted === true && result.finalized === true &&
+  return result.finalized === true &&
     result.receipt?.success === false && /out of chi/i.test(String(result.receipt.message));
 }
 

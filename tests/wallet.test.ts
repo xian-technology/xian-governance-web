@@ -50,7 +50,7 @@ describe("wallet governance calls", () => {
   });
 
   it("submits protocol votes to the configured governance contract", async () => {
-    const sendCall = vi.fn(async () => ({ txHash: "abc" }));
+    const sendCall = vi.fn(async () => ({ txHash: "abc", submitted: true, admission: "unknown", finalized: true, receipt: { success: true } }));
     const wallet = { sendCall } as unknown as Parameters<typeof submitVote>[0];
 
     await submitVote(wallet, "chain-a", contracts, baseProposal, true);
@@ -67,7 +67,7 @@ describe("wallet governance calls", () => {
   });
 
   it("submits validator expirations to the configured membership contract", async () => {
-    const sendCall = vi.fn(async () => ({ txHash: "abc" }));
+    const sendCall = vi.fn(async () => ({ txHash: "abc", submitted: true, admission: "unknown", finalized: true, receipt: { success: true } }));
     const wallet = { sendCall } as unknown as Parameters<typeof submitExpire>[0];
 
     await submitExpire(wallet, "chain-a", contracts, "validator", 11);
@@ -86,11 +86,11 @@ describe("wallet governance calls", () => {
 
 describe("wallet governance call outcomes", () => {
   const cases: Array<[string, Record<string, unknown>, string]> = [
-    ["fails on-chain", { submitted: true, accepted: true, finalized: true, txHash: "abc",
+    ["fails on-chain", { submitted: true, admission: "accepted", finalized: true, txHash: "abc",
       receipt: { success: false, message: "Proposal expired." } }, "Proposal expired."],
-    ["is rejected by CheckTx", { submitted: true, accepted: false, finalized: false,
+    ["is rejected by CheckTx", { submitted: true, admission: "rejected", finalized: false,
       message: "Nonce too low" }, "Nonce too low"],
-    ["runs out of chi after the state changed", { submitted: true, accepted: true, finalized: true,
+    ["runs out of chi after the state changed", { submitted: true, admission: "accepted", finalized: true,
       txHash: "abc", receipt: { success: false, message: "'Out of chi.'" } },
       OUT_OF_CHI_MESSAGE]
   ];

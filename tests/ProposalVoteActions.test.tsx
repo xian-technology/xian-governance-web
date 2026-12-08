@@ -14,14 +14,14 @@ const proposal: ProposalDetail = {
   viewer: { account: "me", eligible: true, hasVoted: false, vote: null, weight: 1, isProposer: false }
 };
 const exhausted = {
-  submitted: true, accepted: true, finalized: true, txHash: "failed-vote",
+  submitted: true, admission: "unknown", finalized: true, txHash: "failed-vote",
   receipt: { success: false, message: "'Out of chi.'" }
 };
 const contracts = { governanceContract: "governance", membershipContract: "validators" };
 
 function setup(firstResult: unknown = exhausted) {
   const sendCall = vi.fn().mockResolvedValueOnce(firstResult).mockResolvedValue({
-    submitted: true, accepted: true, finalized: true, receipt: { success: true }, txHash: "retry-vote"
+    submitted: true, admission: "accepted", finalized: true, receipt: { success: true }, txHash: "retry-vote"
   });
   const props: ComponentProps<typeof ProposalVoteActions> = {
     proposal, networkId: "local", networkChainId: "chain-a", contracts,
@@ -65,9 +65,10 @@ describe("governance vote retry", () => {
   });
 
   it.each([
-    { submitted: true, accepted: true, finalized: false, message: "Out of chi" },
-    { submitted: true, accepted: false, finalized: false, message: "Out of chi" },
-    { submitted: true, accepted: true, finalized: true, receipt: { success: false, message: "Proposal expired" } }
+    { submitted: true, admission: "accepted", finalized: false, message: "Out of chi" },
+    { submitted: true, admission: "rejected", finalized: false, message: "Out of chi" },
+    { submitted: false, admission: "unknown", finalized: false, message: "Out of chi" },
+    { submitted: true, admission: "accepted", finalized: true, receipt: { success: false, message: "Proposal expired" } }
   ])("does not offer replay for uncertain, rejected or other failed outcomes: %j", async (result) => {
     const { sendCall } = setup(result);
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
