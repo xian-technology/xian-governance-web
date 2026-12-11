@@ -47,12 +47,16 @@ describe("governance vote retry", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("offers an explicit retry for a confirmed exhausted vote and supplies the new estimate plus two", async () => {
-    const { sendCall, props } = setup();
+  it.each([
+    exhausted.receipt.message,
+    { status: 1, result: exhausted.receipt.message, chi_used: 500 }
+  ])("offers an explicit retry for a confirmed exhausted vote with %j", async (message) => {
+    const { sendCall, props } = setup({ ...exhausted, receipt: { ...exhausted.receipt, message } });
     const retry = await failVote(false);
     expect(sendCall).toHaveBeenCalledExactlyOnceWith({ chainId: "chain-a", expectedSender: "me",
       contract: "validators", function: "vote", kwargs: { proposal_id: 3, vote: "no" }
     }, { mode: "checktx", waitForTx: true });
+    expect(screen.getByRole("alert")).toHaveTextContent(/chain state changed since the estimate/i);
     expect(screen.getByText(/failed vote.*fee.*charged/i)).toBeInTheDocument();
     fireEvent.click(retry);
     await waitFor(() => expect(sendCall).toHaveBeenCalledTimes(2));

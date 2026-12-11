@@ -7,7 +7,7 @@ import {
 } from "@xian-tech/web-kit";
 import type { InjectedXianWallet } from "@xian-tech/provider";
 
-import { isPastExpiry } from "../shared/format";
+import { isPastExpiry, isRecord } from "../shared/format";
 import type {
   GovernanceLayer,
   NetworkConfig,
@@ -111,10 +111,16 @@ export async function sendGovernanceCall(
   wallet: InjectedXianWallet,
   intent: CallIntent & SigningContext,
 ): Promise<SendCallResult> {
-  const result = (await wallet.sendCall(intent, {
+  const submission = await wallet.sendCall(intent, {
     mode: "checktx",
     waitForTx: true
-  })) as SendCallResult;
+  });
+  const receipt = submission.receipt;
+  const reason = receipt?.message;
+  // The provider can return the decoded VM execution object as its message.
+  const result = receipt && isRecord(reason) && typeof reason.result === "string"
+    ? { ...submission, receipt: { ...receipt, message: reason.result } }
+    : submission;
   const message = sendCallFailureMessage(result);
   if (message) throw new GovernanceCallError(message, result);
   return result;
@@ -131,8 +137,9 @@ export class GovernanceCallError extends Error {
 export function isConfirmedOutOfChi(error: unknown): boolean {
   if (!(error instanceof GovernanceCallError)) return false;
   const result = error.result;
+  const reason = result.receipt?.message;
   return result.finalized === true &&
-    result.receipt?.success === false && /out of chi/i.test(String(result.receipt.message));
+    result.receipt?.success === false && typeof reason === "string" && /out of chi/i.test(reason);
 }
 
 export async function submitVote(
