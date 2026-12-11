@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { InjectedXianWallet } from "@xian-tech/provider";
 import { OUT_OF_CHI_MESSAGE } from "@xian-tech/web-kit";
 
 import {
@@ -53,11 +54,12 @@ describe("wallet governance calls", () => {
     const sendCall = vi.fn(async () => ({ txHash: "abc", submitted: true, admission: "unknown", finalized: true, receipt: { success: true } }));
     const wallet = { sendCall } as unknown as Parameters<typeof submitVote>[0];
 
-    await submitVote(wallet, "chain-a", contracts, baseProposal, true);
+    await submitVote(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, baseProposal, true);
 
     expect(sendCall).toHaveBeenCalledWith(
       {
         chainId: "chain-a",
+        expectedSender: "me",
         contract: "custom_governance",
         function: "vote",
         kwargs: { proposal_id: 7, support: true }
@@ -70,17 +72,27 @@ describe("wallet governance calls", () => {
     const sendCall = vi.fn(async () => ({ txHash: "abc", submitted: true, admission: "unknown", finalized: true, receipt: { success: true } }));
     const wallet = { sendCall } as unknown as Parameters<typeof submitExpire>[0];
 
-    await submitExpire(wallet, "chain-a", contracts, "validator", 11);
+    await submitExpire(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, "validator", 11);
 
     expect(sendCall).toHaveBeenCalledWith(
       {
         chainId: "chain-a",
+        expectedSender: "me",
         contract: "custom_members",
         function: "expire_vote",
         kwargs: { proposal_id: 11 }
       },
       { mode: "checktx", waitForTx: true },
     );
+  });
+
+  it("asks for a wallet update when sender binding is unavailable", async () => {
+    const request = vi.fn(async () => ({ capabilities: { sendCall: true } }));
+    const wallet = new InjectedXianWallet({ request, on: vi.fn(), removeListener: vi.fn() });
+
+    await expect(submitVote(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, baseProposal, true))
+      .rejects.toMatchObject({ code: 4200, message: expect.stringContaining("Update the wallet") });
+    expect(request).toHaveBeenCalledExactlyOnceWith({ method: "xian_getWalletInfo" });
   });
 });
 
@@ -98,12 +110,12 @@ describe("wallet governance call outcomes", () => {
   for (const [label, outcome, message] of cases) {
     it(`rejects a vote that ${label}`, async () => {
       const wallet = { sendCall: vi.fn(async () => outcome) } as unknown as Parameters<typeof submitVote>[0];
-      await expect(submitVote(wallet, "chain-a", contracts, baseProposal, true)).rejects.toThrow(message);
+      await expect(submitVote(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, baseProposal, true)).rejects.toThrow(message);
     });
 
     it(`rejects an expiration that ${label}`, async () => {
       const wallet = { sendCall: vi.fn(async () => outcome) } as unknown as Parameters<typeof submitExpire>[0];
-      await expect(submitExpire(wallet, "chain-a", contracts, "protocol", 7)).rejects.toThrow(message);
+      await expect(submitExpire(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, "protocol", 7)).rejects.toThrow(message);
     });
   }
 

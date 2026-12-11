@@ -197,7 +197,7 @@ export function CreateProposal({
     setError(null);
     setStatus(null);
     try {
-      if (!wallet.wallet) {
+      if (!wallet.wallet || !wallet.account) {
         throw new Error("connect wallet first");
       }
       const signingChainId = resolveSigningChainId(wallet.chainId, overview?.chain.chainId);
@@ -205,6 +205,7 @@ export function CreateProposal({
       setStatus("Waiting for wallet approval…");
       const result = await sendGovernanceCall(wallet.wallet, {
         chainId: signingChainId,
+        expectedSender: wallet.account,
         ...preview.intent
       });
       setStatus(`Submitted ${result.txHash ?? "transaction"}`);

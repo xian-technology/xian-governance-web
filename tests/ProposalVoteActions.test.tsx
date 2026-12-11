@@ -50,7 +50,9 @@ describe("governance vote retry", () => {
   it("offers an explicit retry for a confirmed exhausted vote and supplies the new estimate plus two", async () => {
     const { sendCall, props } = setup();
     const retry = await failVote(false);
-    expect(sendCall).toHaveBeenCalledTimes(1);
+    expect(sendCall).toHaveBeenCalledExactlyOnceWith({ chainId: "chain-a", expectedSender: "me",
+      contract: "validators", function: "vote", kwargs: { proposal_id: 3, vote: "no" }
+    }, { mode: "checktx", waitForTx: true });
     expect(screen.getByText(/failed vote.*fee.*charged/i)).toBeInTheDocument();
     fireEvent.click(retry);
     await waitFor(() => expect(sendCall).toHaveBeenCalledTimes(2));
@@ -58,7 +60,7 @@ describe("governance vote retry", () => {
     expect(fetch).toHaveBeenCalledWith("/api/networks/local/simulate", expect.objectContaining({
       method: "POST", body: JSON.stringify({ sender: "me", contract: "validators", function: "vote", kwargs: { proposal_id: 3, vote: "no" } })
     }));
-    expect(sendCall).toHaveBeenLastCalledWith({ chainId: "chain-a", contract: "validators", function: "vote",
+    expect(sendCall).toHaveBeenLastCalledWith({ chainId: "chain-a", expectedSender: "me", contract: "validators", function: "vote",
       kwargs: { proposal_id: 3, vote: "no" }, chiSupplied: 8541 }, { mode: "checktx", waitForTx: true });
     await waitFor(() => expect(props.onSuccess).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /vote again/i })).not.toBeInTheDocument();

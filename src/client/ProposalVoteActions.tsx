@@ -40,7 +40,7 @@ function useVoteSubmission({ proposal, networkId, networkChainId, contracts, ses
         ? await prepareVoteRetry(networkId, session.account, proposal, support, contracts)
         : voteCallFor(proposal.layer, proposal.proposalId, support, contracts);
       if (!active.current) throw new Error("Wallet or proposal changed; review the vote again.");
-      return sendGovernanceCall(session.wallet, { chainId, ...call });
+      return sendGovernanceCall(session.wallet, { chainId, expectedSender: session.account, ...call });
     },
     onSuccess: () => { if (active.current) onSuccess(); }
   });

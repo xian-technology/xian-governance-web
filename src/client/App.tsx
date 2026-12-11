@@ -134,13 +134,13 @@ export function App() {
 
   const expireMutation = useMutation({
     mutationFn: async ({ proposal }: { proposal: ProposalDetail }) => {
-      if (!wallet.wallet) {
+      if (!wallet.wallet || !wallet.account) {
         throw new Error("connect wallet first");
       }
       const chainId = resolveSigningChainId(wallet.chainId, overview.data?.chain.chainId);
       return submitExpire(
         wallet.wallet,
-        chainId,
+        { chainId, expectedSender: wallet.account },
         resolveGovernanceContracts(overview.data?.network),
         proposal.layer,
         proposal.proposalId,

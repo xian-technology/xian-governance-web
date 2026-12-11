@@ -100,6 +100,8 @@ export function resolveSigningChainId(
   return networkChainId;
 }
 
+type SigningContext = Required<Pick<CallIntent, "chainId" | "expectedSender">>;
+
 /**
  * Submit a governance call through the injected wallet and fail unless the
  * transaction executed successfully in a committed block. The provider resolves
@@ -107,7 +109,7 @@ export function resolveSigningChainId(
  */
 export async function sendGovernanceCall(
   wallet: InjectedXianWallet,
-  intent: CallIntent,
+  intent: CallIntent & SigningContext,
 ): Promise<SendCallResult> {
   const result = (await wallet.sendCall(intent, {
     mode: "checktx",
@@ -135,24 +137,24 @@ export function isConfirmedOutOfChi(error: unknown): boolean {
 
 export async function submitVote(
   wallet: InjectedXianWallet,
-  chainId: string,
+  context: SigningContext,
   contracts: GovernanceContracts,
   proposal: ProposalDetail,
   support: boolean,
 ) {
   const call = voteCallFor(proposal.layer, proposal.proposalId, support, contracts);
-  return sendGovernanceCall(wallet, { chainId, ...call });
+  return sendGovernanceCall(wallet, { ...context, ...call });
 }
 
 export async function submitExpire(
   wallet: InjectedXianWallet,
-  chainId: string,
+  context: SigningContext,
   contracts: GovernanceContracts,
   layer: GovernanceLayer,
   proposalId: number,
 ) {
   const call = expireCallFor(layer, proposalId, contracts);
-  return sendGovernanceCall(wallet, { chainId, ...call });
+  return sendGovernanceCall(wallet, { ...context, ...call });
 }
 
 export function voteCallFor(
