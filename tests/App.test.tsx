@@ -222,6 +222,29 @@ describe("App", () => {
     expect(screen.getByText("Timeline")).toBeInTheDocument();
   });
 
+  it("shows a single network without offering a choice", async () => {
+    renderApp();
+
+    expect(await screen.findByText("Local Xian", { selector: "strong" })).toBeVisible();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("offers a labeled network picker when multiple networks are configured", async () => {
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) =>
+      String(input) === "/api/networks"
+        ? json({ networks: [{ id: "local", name: "Local Xian" }, { id: "second", name: "Second Xian" }] })
+        : original(input, init));
+    renderApp();
+
+    const picker = await screen.findByRole("combobox", { name: "Network" });
+    expect(picker).toHaveValue("local");
+    fireEvent.change(picker, { target: { value: "second" } });
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith("/api/networks/second/overview");
+    });
+  });
+
   it("reports an unavailable registry instead of presenting successful empty validator tables", async () => {
     const original = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (input, init) =>

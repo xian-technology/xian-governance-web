@@ -402,40 +402,44 @@ export function CreateProposal({
         </div>
       ) : null}
 
-      <h3>Exact call to sign</h3>
-      {preview.error ? (
-        <div className="notice error">{preview.error}</div>
-      ) : (
-        <pre>{JSON.stringify(preview.intent, null, 2)}</pre>
-      )}
-
-      <div className="action-row">
-        <button type="button" className="ghost" onClick={runSimulation} disabled={busy || !preview.intent}>
-          Simulate
-        </button>
-        <button type="button" className="primary" onClick={submit} disabled={busy || !preview.intent}>
-          Submit with wallet
-        </button>
-        {preview.intent ? (
-          <CopyButton value={JSON.stringify(preview.intent)} label="Copy call" />
-        ) : null}
-      </div>
-
-      {currentSimulation && "result" in currentSimulation ? (
-        <div className="notice success">
-          <div>
-            <strong>Simulation ok</strong>
-            <pre>{currentSimulation.result}</pre>
-          </div>
+      <div className="proposal-review">
+        <div className="proposal-review-header">
+          <h3>Exact call to sign</h3>
+          {preview.intent ? (
+            <CopyButton value={JSON.stringify(preview.intent)} label="Copy call" />
+          ) : null}
         </div>
-      ) : null}
-      {currentSimulation && "error" in currentSimulation
-        ? <div className="notice error">{currentSimulation.error}</div> : null}
-      {status ? <div className="notice success">{status}</div> : null}
-      {error ? <div className="notice error">{error}</div> : null}
-      <div className="notice">
-        Proposal creation signs through the injected wallet. The backend never submits
-        transactions or handles private keys.
+        {preview.error ? (
+          <div className="notice error">{preview.error}</div>
+        ) : (
+          <pre>{JSON.stringify(preview.intent, null, 2)}</pre>
+        )}
+
+        <div className="action-row">
+          <button type="button" className="ghost" onClick={runSimulation} disabled={busy || !preview.intent}>
+            Simulate
+          </button>
+          <button type="button" className="primary" onClick={submit} disabled={busy || !preview.intent}>
+            Submit with wallet
+          </button>
+        </div>
+
+        {currentSimulation && "result" in currentSimulation ? (
+          <div className="notice success">
+            <div>
+              <strong>Simulation ok</strong>
+              <pre>{currentSimulation.result}</pre>
+            </div>
+          </div>
+        ) : null}
+        {currentSimulation && "error" in currentSimulation
+          ? <div className="notice error">{currentSimulation.error}</div> : null}
+        {status ? <div className="notice success">{status}</div> : null}
+        {error ? <div className="notice error">{error}</div> : null}
+        <div className="notice">
+          Proposal creation signs through the injected wallet. The backend never submits
+          transactions or handles private keys.
+        </div>
       </div>
     </section>
   );

@@ -332,32 +332,35 @@ nav {
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
 }
 
-.network-picker {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  padding: 7px 10px 7px 12px;
+.network-box {
+  min-width: 0;
   display: flex;
   gap: 8px;
   align-items: center;
-  color: var(--muted);
-  box-shadow: var(--shadow-xs);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-.network-picker:hover { border-color: var(--line-strong); }
-.network-picker svg { color: var(--brand); }
 
-.network-picker select {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  outline: none;
+.network-box svg {
+  flex-shrink: 0;
+  color: var(--brand);
+}
+
+.network-status strong,
+.network-status select {
   color: var(--text-strong);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 13px;
+}
+
+.network-status select {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--panel);
+  padding: 2px 6px;
+  width: 100%;
   cursor: pointer;
 }
 
@@ -372,12 +375,14 @@ nav {
   box-shadow: var(--shadow-xs);
 }
 
-.wallet-status {
+.wallet-status,
+.network-status {
   display: grid;
   gap: 1px;
   line-height: 1.2;
 }
-.wallet-status span {
+.wallet-status span,
+.network-status span {
   color: var(--muted);
   font-size: 11px;
   text-transform: uppercase;
@@ -464,7 +469,8 @@ nav {
   border-color: var(--line-strong);
 }
 
-button:focus-visible {
+button:focus-visible,
+.network-status select:focus-visible {
   outline: 2px solid var(--brand-ring);
   outline-offset: 2px;
 }
@@ -1393,3 +1399,32 @@ select {
 .vote-actions .action-row { justify-content: flex-end; }
 .vote-actions .notice { margin: 0; display: block; }
 .vote-actions .notice p { margin: 0 0 8px; }
+
+.proposal-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.proposal-review-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.proposal-review-header h3,
+.proposal-review > pre {
+  margin: 0;
+}
+
+.proposal-review .action-row {
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.proposal-review .action-row button {
+  min-height: 38px;
+}

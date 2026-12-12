@@ -85,7 +85,9 @@ export function App() {
   } | null>(null);
 
   const networks = useQuery({ queryKey: ["networks"], queryFn: getNetworks });
-  const networkId = selectedNetwork ?? networks.data?.networks[0]?.id ?? "local";
+  const availableNetworks = networks.data?.networks ?? [];
+  const networkId = selectedNetwork ?? availableNetworks[0]?.id ?? "local";
+  const networkName = availableNetworks.find((network) => network.id === networkId)?.name;
   const overview = useQuery({
     queryKey: ["overview", networkId],
     queryFn: () => getOverview(networkId),
@@ -209,15 +211,26 @@ export function App() {
             </div>
           </div>
           <div className="topbar-right">
-            <div className="network-picker">
+            <div className="network-box">
               <RadioTower size={15} />
-              <select value={networkId} onChange={(event) => setSelectedNetwork(event.target.value)}>
-                {networks.data?.networks.map((network) => (
-                  <option key={network.id} value={network.id}>
-                    {network.name}
-                  </option>
-                ))}
-              </select>
+              <div className="network-status">
+                <span id="network-label">Network</span>
+                {availableNetworks.length > 1 ? (
+                  <select
+                    aria-labelledby="network-label"
+                    value={networkId}
+                    onChange={(event) => setSelectedNetwork(event.target.value)}
+                  >
+                    {availableNetworks.map((network) => (
+                      <option key={network.id} value={network.id}>
+                        {network.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <strong>{networkName ?? "—"}</strong>
+                )}
+              </div>
             </div>
             <div className="wallet-box">
               <div className="wallet-status">
@@ -315,9 +328,7 @@ export function App() {
         ) : null}
 
         {view === "settings" ? (
-          <SettingsView policy={policy.data} loading={policy.isLoading} networkName={
-            networks.data?.networks.find((network) => network.id === networkId)?.name ?? networkId
-          } />
+          <SettingsView policy={policy.data} loading={policy.isLoading} networkName={networkName ?? networkId} />
         ) : null}
       </main>
     </div>
