@@ -43,7 +43,7 @@ describe("validator vote arg builder", () => {
     const spec = getVoteTypeSpec("set_member_power")!;
     expect(() =>
       buildValidatorArg(spec, { member: "node-1-account", power: "0" }, ""),
-    ).toThrow(/>= 1/);
+    ).toThrow(/between 1 and 1000000000000/);
   });
 
   it("rejects a zero registration fee that would make register unusable", () => {
@@ -136,12 +136,43 @@ describe("validator vote arg builder", () => {
     ).toEqual({ contract_name: "currency", amount: 1000, to: "recipient" });
 
     const chi = getVoteTypeSpec("chi_cost_change")!;
-    expect(() => buildValidatorArg(chi, {}, "0")).toThrow(/positive number/);
+    expect(() => buildValidatorArg(chi, {}, "0")).toThrow(/positive integer/);
 
     const types = getVoteTypeSpec("change_types")!;
     expect(() => buildValidatorArg(types, {}, '["topic_vote","topic_vote"]')).toThrow(
       /duplicates/,
     );
+  });
+
+  it.each(["0.0001", "7.0", "7e0", "-1", "1" + "0".repeat(61)])(
+    "rejects a chi rate the node cannot use: %s",
+    (rate) => {
+      const spec = getVoteTypeSpec("chi_cost_change")!;
+      expect(() => buildValidatorArg(spec, {}, rate)).toThrow(/chi cost/i);
+    },
+  );
+
+  it("accepts the integer chi rate example and both bounds without rounding", () => {
+    const spec = getVoteTypeSpec("chi_cost_change")!;
+    expect(buildValidatorArg(spec, {}, spec.rawPlaceholder!)).toBe(20);
+    expect(buildValidatorArg(spec, {}, "1")).toBe(1);
+    const max = "9".repeat(61);
+    expect(buildValidatorArg(spec, {}, max)).toEqual({ __big_int__: max });
+  });
+
+  it("checks the validator power and unbonding upper bounds before signing", () => {
+    const power = getVoteTypeSpec("set_member_power")!;
+    const policy = getVoteTypeSpec("update_policy")!;
+    const member = "aa".repeat(32);
+    expect(buildValidatorArg(power, { member, power: "1000000000000" }, "")).toEqual({
+      member, power: 1_000_000_000_000
+    });
+    expect(() => buildValidatorArg(power, { member, power: "1000000000001" }, ""))
+      .toThrow(/1000000000000/);
+    expect(buildValidatorArg(policy, { unbonding_period_days: "106750" }, ""))
+      .toEqual({ unbonding_period_days: 106750 });
+    expect(() => buildValidatorArg(policy, { unbonding_period_days: "106751" }, ""))
+      .toThrow(/106750/);
   });
 
   it("requires every immutable recovery vote type", () => {
@@ -196,7 +227,7 @@ it("keeps fractional DAO and registration fees exact and checks the final reward
   expect(buildValidatorArg(reward, {}, `[${nearest},1e-30,0,0]`)).toEqual([
     { __fixed__: nearest }, { __fixed__: "0." + "0".repeat(29) + "1" }, 0, 0
   ]);
-  expect(buildValidatorArg(getVoteTypeSpec("set_member_power")!,
-    { member: "alice", power: "9007199254740993" }, ""))
-    .toEqual({ member: "alice", power: { __big_int__: "9007199254740993" } });
+  expect(buildValidatorArg(getVoteTypeSpec("update_policy")!,
+    { min_total_bond: "9007199254740993" }, ""))
+    .toEqual({ min_total_bond: { __big_int__: "9007199254740993" } });
 });

@@ -136,7 +136,7 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
     shape: "fields",
     fields: [
       { name: "member", label: "Validator account", kind: "account", required: true },
-      { name: "power", label: "Power", kind: "int", required: true, min: 1, hint: "> 0" }
+      { name: "power", label: "Power", kind: "int", required: true, min: 1, max: 1_000_000_000_000 }
     ]
   },
   {
@@ -163,7 +163,7 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
       { name: "power_mode", label: "Power mode", kind: "enum", options: POWER_MODES },
       { name: "rebalance_interval", label: "Rebalance interval", kind: "int", min: 1 },
       { name: "activation_delay_epochs", label: "Activation delay (epochs)", kind: "int", min: 0 },
-      { name: "unbonding_period_days", label: "Unbonding period (days)", kind: "int", min: 0 },
+      { name: "unbonding_period_days", label: "Unbonding period (days)", kind: "int", min: 0, max: 106_750 },
       { name: "min_self_bond", label: "Min self bond", kind: "int", min: 0 },
       { name: "min_total_bond", label: "Min total bond", kind: "int", min: 0 },
       { name: "max_commission_bps", label: "Max commission (bps)", kind: "bps", min: 0, max: 10000 },
@@ -207,9 +207,9 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
   {
     value: "chi_cost_change",
     label: "Chi cost change",
-    description: "Update the chi (gas) cost (raw payload).",
+    description: "Set the integer number of chi per XIAN.",
     shape: "raw",
-    rawPlaceholder: "0.0001"
+    rawPlaceholder: "20"
   },
   {
     value: "change_types",
@@ -339,11 +339,16 @@ function parseJson(value: string): unknown {
 
 const UNIT = 10n ** 30n;
 
+function voteInteger(value: unknown): bigint | null {
+  if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value);
+  if (isPlainRecord(value) && typeof value.__big_int__ === "string") return BigInt(value.__big_int__);
+  return null;
+}
+
 function voteAmount(value: unknown): bigint | null {
-  if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value) * UNIT;
-  if (!isPlainRecord(value)) return null;
-  if (typeof value.__big_int__ === "string") return BigInt(value.__big_int__) * UNIT;
-  if (typeof value.__fixed__ !== "string") return null;
+  const integer = voteInteger(value);
+  if (integer !== null) return integer * UNIT;
+  if (!isPlainRecord(value) || typeof value.__fixed__ !== "string") return null;
   const [whole, fraction = ""] = value.__fixed__.split(".");
   return BigInt(whole + fraction.padEnd(30, "0"));
 }
@@ -380,8 +385,9 @@ function validateRawArgument(type: string, arg: unknown): void {
   }
 
   if (type === "chi_cost_change") {
-    if ((voteAmount(arg) ?? 0n) <= 0n) {
-      throw new Error("Chi cost must be a positive number");
+    const rate = voteInteger(arg);
+    if (rate === null || rate <= 0n || rate >= 10n ** 61n) {
+      throw new Error("Chi cost must be a positive integer with at most 61 digits");
     }
     return;
   }

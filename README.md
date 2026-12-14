@@ -99,6 +99,9 @@ wallet receive the same exact values. A fractional DAO payout can use
 `{"contract_name":"currency","amount":0.000000000000000000000000000001,"to":"..."}`.
 Large integers use `__big_int__` and decimals use `__fixed__` in the call preview.
 The four reward shares must sum to exactly one at the VM’s 30-place scale.
+A chi cost change takes a positive integer of at most 61 digits in chi per XIAN.
+Validator power is limited to 1 through `10^12`, and the unbonding period to
+0 through 106,750 days.
 The API returns decimal strings and preserves large voting weights, token
 bonds and nanosecond timestamps as text.
 
