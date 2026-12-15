@@ -30,6 +30,45 @@ function registry(
 
 afterEach(() => vi.restoreAllMocks());
 
+function unavailableMembership(method: string) {
+  const { service, call } = registry(2, () => ({
+    validators: [record(0), record(1)], next_cursor: null,
+  }), [record(0)]);
+  const read = call.getMockImplementation()!;
+  call.mockImplementation(async (...args) => {
+    if (args[1] === method) throw new Error("membership unavailable");
+    return read(...args);
+  });
+  return service;
+}
+
+it.each(["get_active_validators", "get_pending_candidates"])(
+  "does not report validators as inactive when %s and its fallback fail", async (method) => {
+    const service = unavailableMembership(method);
+    vi.spyOn(XianReadClient.prototype, "abciValue").mockRejectedValue(new Error("RPC unavailable"));
+    const response = await request(createApiApp(service, { exposeErrors: false }))
+      .get("/api/networks/local/validators");
+    expect(response.status).toBe(502);
+  },
+);
+
+it.each([null, {}, [{}], [record(0), record(0)]].map((value) => ({ value })))(
+  "rejects a malformed membership response %j", async ({ value }) => {
+    const service = unavailableMembership("get_active_validators");
+    vi.spyOn(XianReadClient.prototype, "abciValue").mockResolvedValue(value);
+    await expect(service.validators("local")).rejects.toThrow("validator registry");
+  },
+);
+
+it("keeps candidate membership when the ABCI fallback succeeds", async () => {
+  const service = unavailableMembership("get_pending_candidates");
+  const fallback = vi.spyOn(XianReadClient.prototype, "abciValue").mockResolvedValue([record(1)]);
+  const result = await service.validators("local");
+  expect(fallback).toHaveBeenCalledWith("/validators_candidates");
+  expect(result.candidates.map((candidate) => candidate.account)).toEqual(["node-1"]);
+  expect(result.inactive).toEqual([]);
+});
+
 it("keeps the complete inactive registry when the legacy whole view exceeds its VM limit", async () => {
   const records = Array.from({ length: 2002 }, (_, index) => record(index));
   const { service, call } = registry(records.length, (cursor) => ({

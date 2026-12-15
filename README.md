@@ -239,7 +239,9 @@ existing current-member fallback when the node cannot provide a complete scan.
 Validator registry reads capture the initial append-only registry count and
 return that prefix, so registrations during the scan do not extend it. Invalid,
 incomplete, repeated or failed pages fail the request instead of reporting an
-empty inactive list. The console displays an unavailable notice and marks any
+empty inactive list. Active and candidate reads must also return valid lists.
+If both the contract read and its ABCI fallback fail, the service cannot
+classify the remaining records as inactive. The console displays an unavailable notice and marks any
 previously loaded records as stale. The membership contract must expose both
 registry methods; an active/candidate subset is not a substitute for a failed
 registry read. Each chain request is bounded; the existing

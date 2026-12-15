@@ -19,6 +19,21 @@ function registryRecord(value: unknown, seen: Set<string>): Record<string, unkno
   return value;
 }
 
+export async function readMembership(
+  client: XianReadClient,
+  contract: string,
+  group: "active" | "candidates",
+) {
+  const method = group === "active" ? "get_active_validators" : "get_pending_candidates";
+  const records = await client.call(contract, method, {})
+    .catch(() => client.abciValue(`/validators_${group}`));
+  if (!Array.isArray(records)) {
+    throw new Error(`invalid validator registry ${group} list`);
+  }
+  const seen = new Set<string>();
+  return records.map((record) => registryRecord(record, seen));
+}
+
 function registryPage(value: unknown, cursor: number, seen: Set<string>) {
   if (!isRecord(value) || !Array.isArray(value.validators) ||
       value.validators.length === 0 || value.validators.length > VALIDATOR_PAGE_SIZE) {

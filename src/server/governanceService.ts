@@ -31,7 +31,7 @@ import type {
   VoteRecord
 } from "../shared/types.js";
 import { XianReadClient } from "./rpc.js";
-import { readValidatorRegistry } from "./validatorRegistry.js";
+import { readMembership, readValidatorRegistry } from "./validatorRegistry.js";
 
 /**
  * Cap how many proposal lookups run at once so a large governance history
@@ -256,22 +256,12 @@ export class GovernanceService {
     const client = this.clientFor(networkId);
     const network = this.networkById(networkId);
     const [activeRaw, candidatesRaw, allRaw] = await Promise.all([
-      client
-        .call<unknown[]>(network.membershipContract, "get_active_validators", {})
-        .catch(() => client.abciValue<unknown[]>("/validators_active").catch(() => [])),
-      client
-        .call<unknown[]>(network.membershipContract, "get_pending_candidates", {})
-        .catch(() =>
-          client.abciValue<unknown[]>("/validators_candidates").catch(() => []),
-        ),
+      readMembership(client, network.membershipContract, "active"),
+      readMembership(client, network.membershipContract, "candidates"),
       readValidatorRegistry(client, network.membershipContract)
     ]);
-    const active = Array.isArray(activeRaw)
-      ? activeRaw.map((record) => normalizeValidator(record, true))
-      : [];
-    const candidates = Array.isArray(candidatesRaw)
-      ? candidatesRaw.map((record) => normalizeValidator(record, false))
-      : [];
+    const active = activeRaw.map((record) => normalizeValidator(record, true));
+    const candidates = candidatesRaw.map((record) => normalizeValidator(record, false));
     const complete = allRaw.map((record) => normalizeValidator(record, false));
     const visibleAccounts = new Set(
       [...active, ...candidates].map((validator) => validator.account),
