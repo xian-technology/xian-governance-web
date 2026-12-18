@@ -154,7 +154,7 @@ describe("validator vote arg builder", () => {
 
   it("accepts the integer chi rate example and both bounds without rounding", () => {
     const spec = getVoteTypeSpec("chi_cost_change")!;
-    expect(buildValidatorArg(spec, {}, spec.rawPlaceholder!)).toBe(20);
+    expect(buildValidatorArg(spec, {}, spec.rawPlaceholder!)).toBe(500);
     expect(buildValidatorArg(spec, {}, "1")).toBe(1);
     const max = "9".repeat(61);
     expect(buildValidatorArg(spec, {}, max)).toEqual({ __big_int__: max });

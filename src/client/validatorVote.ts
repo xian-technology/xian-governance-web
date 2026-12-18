@@ -209,7 +209,7 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
     label: "Chi cost change",
     description: "Set the integer number of chi per XIAN.",
     shape: "raw",
-    rawPlaceholder: "20"
+    rawPlaceholder: "500"
   },
   {
     value: "change_types",
