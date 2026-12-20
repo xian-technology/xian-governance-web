@@ -263,11 +263,13 @@ Run the app against a local Xian node for functional validation:
 
 ```bash
 cd ../xian-stack
-python3 ./scripts/backend.py start --no-bds-enabled --dashboard
-python3 ./scripts/backend.py endpoints --no-bds-enabled --dashboard
+make localnet-build
+make localnet-init
+make localnet-up
+make localnet-status
 
 cd ../xian-governance-web
-npm run dev
+XIAN_RPC_URL=http://127.0.0.1:37000 npm run dev
 ```
 
 Connect the browser wallet to the same chain id and RPC URL before testing

@@ -378,8 +378,7 @@ Add a browser-side bundle verifier:
 
 ## Wallet And Node Connection Model
 
-The website should not connect to validator private keys or CometBFT validator
-keys.
+Keep account private keys and validator signing keys outside the website.
 
 Signing model:
 
@@ -649,7 +648,7 @@ Potential future protocol-governance query endpoints:
 ## Security And Safety Requirements
 
 - Never ask for or store private keys.
-- Never connect to CometBFT validator signing keys.
+- Never connect to validator signing keys.
 - Pin chain id before signing.
 - Display exact contract, function, kwargs, chi, and broadcast mode before the
   wallet prompt.

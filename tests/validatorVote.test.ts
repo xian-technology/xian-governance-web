@@ -80,6 +80,13 @@ describe("validator vote arg builder", () => {
     });
   });
 
+  it("offers slash and jail controls for native offenses", () => {
+    const fields = getVoteTypeSpec("update_policy")!.fields!;
+    expect(fields.map(({ name }) => name).filter(name => /_(slash_bps|jail)$/.test(name))).toEqual([
+      "duplicate_vote_slash_bps", "duplicate_vote_jail", "downtime_slash_bps"
+    ]);
+  });
+
   it("builds admission and downtime updates exposed by validators", () => {
     const spec = getVoteTypeSpec("update_policy")!;
     expect(buildValidatorArg(spec, {
