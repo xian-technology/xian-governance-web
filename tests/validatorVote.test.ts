@@ -83,11 +83,11 @@ describe("validator vote arg builder", () => {
   it("offers slash and jail controls for native offenses", () => {
     const fields = getVoteTypeSpec("update_policy")!.fields!;
     expect(fields.map(({ name }) => name).filter(name => /_(slash_bps|jail)$/.test(name))).toEqual([
-      "duplicate_vote_slash_bps", "duplicate_vote_jail", "downtime_slash_bps"
+      "duplicate_vote_slash_bps", "duplicate_vote_jail"
     ]);
   });
 
-  it("builds admission and downtime updates exposed by validators", () => {
+  it("omits inactive downtime settings from the form and submitted policy", () => {
     const spec = getVoteTypeSpec("update_policy")!;
     expect(buildValidatorArg(spec, {
       power_mode: "equal",
@@ -97,12 +97,10 @@ describe("validator vote arg builder", () => {
       downtime_unjail_cooldown_hours: "24"
     }, "")).toEqual({
       power_mode: "equal",
-      max_new_power_bps: 2000,
-      downtime_jail_blocks: 500,
-      downtime_slash_bps: 0,
-      downtime_unjail_cooldown_hours: 24
+      max_new_power_bps: 2000
     });
-    expect(() => buildValidatorArg(spec, { downtime_jail_blocks: "0" }, "")).toThrow(/>= 1/);
+    expect(spec.fields!.some(({ name }) => name.startsWith("downtime_"))).toBe(false);
+    expect(() => buildValidatorArg(spec, { downtime_jail_blocks: "500" }, "")).toThrow(/at least one field/);
   });
 
   it("accepts a bond margin above 100 percent as allowed by the chain", () => {

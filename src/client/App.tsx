@@ -1255,6 +1255,31 @@ function BundleVerifier({
   );
 }
 
+function MembershipPolicy({ membership }: { membership: NetworkPolicy["membership"] }) {
+  const membershipEntries = Object.entries(membership ?? {});
+  return (
+    <section className="panel">
+      <div className="panel-title">
+        <h2>Validator-set Policy</h2>
+        <span>{membershipEntries.length} keys</span>
+      </div>
+      {membershipEntries.length === 0 ? (
+        <div className="empty">Policy config unavailable.</div>
+      ) : (
+        <div className="kv-list">
+          {membershipEntries.map(([key, value]) => (
+            <KeyValue
+              key={key}
+              label={key.startsWith("downtime_") ? `${key} (inactive)` : key}
+              value={String(value ?? "—")}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SettingsView({
   policy,
   loading,
@@ -1271,7 +1296,6 @@ function SettingsView({
     return <section className="panel">Network settings unavailable.</section>;
   }
   const governanceEntries = Object.entries(policy.governance);
-  const membershipEntries = policy.membership ? Object.entries(policy.membership) : [];
   return (
     <section className="view-stack">
       <section className="panel">
@@ -1285,21 +1309,7 @@ function SettingsView({
           ))}
         </div>
       </section>
-      <section className="panel">
-        <div className="panel-title">
-          <h2>Validator-set Policy</h2>
-          <span>{membershipEntries.length} keys</span>
-        </div>
-        {membershipEntries.length === 0 ? (
-          <div className="empty">Policy config unavailable.</div>
-        ) : (
-          <div className="kv-list">
-            {membershipEntries.map(([key, value]) => (
-              <KeyValue key={key} label={key} value={String(value ?? "—")} />
-            ))}
-          </div>
-        )}
-      </section>
+      <MembershipPolicy membership={policy.membership} />
       <section className="panel">
         <div className="panel-title">
           <h2>Allowed Validator Vote Types</h2>

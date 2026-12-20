@@ -173,10 +173,7 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
       { name: "slash_destination", label: "Slash destination", kind: "text" },
       { name: "duplicate_vote_slash_bps", label: "Duplicate-vote slash (bps)", kind: "bps", min: 0, max: 10000 },
       { name: "duplicate_vote_jail", label: "Duplicate-vote jail", kind: "bool" },
-      { name: "max_new_power_bps", label: "Max new voting power (bps)", kind: "bps" },
-      { name: "downtime_jail_blocks", label: "Consecutive missed blocks before jail", kind: "int", min: 1 },
-      { name: "downtime_slash_bps", label: "Downtime slash (bps)", kind: "bps" },
-      { name: "downtime_unjail_cooldown_hours", label: "Downtime unjail cooldown (hours)", kind: "int", min: 0 }
+      { name: "max_new_power_bps", label: "Max new voting power (bps)", kind: "bps" }
     ]
   },
   {

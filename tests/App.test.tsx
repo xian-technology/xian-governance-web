@@ -186,7 +186,7 @@ describe("App", () => {
         }
         if (url === "/api/networks/local/policy") {
           return json({
-            membership: { selection_mode: "manual" },
+            membership: { selection_mode: "manual", downtime_jail_blocks: 500, downtime_slash_bps: 0 },
             governance: {},
             registrationFee: 1000,
             voteTypes: [...RECOVERY_VOTE_TYPES, "topic_vote"],
@@ -434,6 +434,14 @@ describe("App", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Simulate" }));
     expect(await screen.findByText("Simulation request body is too large")).toBeInTheDocument();
+  });
+
+  it("marks inactive downtime parameters when displaying the on-chain policy", async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    expect(await screen.findByText("downtime_jail_blocks (inactive)")).toBeInTheDocument();
+    expect(screen.getByText("downtime_slash_bps (inactive)").parentElement).toHaveTextContent("0");
+    expect(screen.getByText("selection_mode")).toBeInTheDocument();
   });
 
   it("identifies immutable recovery vote types in network settings", async () => {
