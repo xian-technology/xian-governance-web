@@ -25,7 +25,7 @@ export interface StatePatchBundle {
 export function canonicalStatePatchPayload(bundle: StatePatchBundle): Record<string, unknown> {
   const canonicalChanges = [...bundle.changes]
     .map((change) => ({
-      comment: change.comment === undefined ? "" : change.comment,
+      comment: checkedComment(change.key, change.comment === undefined ? "" : change.comment),
       key: change.key,
       value: change.value
     }))
@@ -87,6 +87,14 @@ function positiveInteger(value: unknown): number | JsonNumber {
   throw new Error("activation_height must be a positive integer; paste original JSON for large integers");
 }
 
+function checkedComment(key: string, comment: unknown): unknown {
+  // The node splits the key at its first dot. A map key may also end in .__source__.
+  if (/^[^.]*\.__source__$/.test(key) && comment !== undefined && typeof comment !== "string") {
+    throw new Error("A source patch comment must be plain text or omitted.");
+  }
+  return comment;
+}
+
 function parseChange(change: unknown, seen: Set<string>): StatePatchChange {
   if (!isRecord(change) || typeof change.key !== "string" || !change.key) throw new Error("each change requires a key");
   if (seen.has(change.key)) throw new Error(`duplicate change key: ${change.key}`);
@@ -94,7 +102,7 @@ function parseChange(change: unknown, seen: Set<string>): StatePatchChange {
     throw new Error("patch contract source instead of generated artifacts");
   }
   seen.add(change.key);
-  return {key: change.key, value: change.value ?? null, comment: change.comment};
+  return {key: change.key, value: change.value ?? null, comment: checkedComment(change.key, change.comment)};
 }
 
 function compareCodePoints(left: string, right: string): number {

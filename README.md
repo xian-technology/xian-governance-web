@@ -85,7 +85,11 @@ Express serves the built client bundle.
   code-point ordering and ASCII escaping, including nested numeric-looking keys.
   Both paste flows preserve numeric tokens before hashing: large integers stay
   exact, and floating-point values use the node-compatible canonical form.
-  Explicit null comments/summary/URI remain null. Duplicate change keys and
+  When a change targets `contract.__source__`, omit its comment or provide
+  a string. Empty strings are valid. Explicit null comments on other changes
+  and null summary or URI fields remain null. After editing a pasted bundle,
+  recompute its hash before proposing. Clear the JSON for manual hash entry.
+  Duplicate change keys and
   direct generated-artifact patches are rejected. The browser accepts standard
   JSON with finite numbers, up to 1 MiB of text and 128 nesting levels.
   Object-based callers must pass original JSON text for non-integer numbers or

@@ -372,6 +372,37 @@ describe("App", () => {
     expect(screen.queryByText("Simulation ok")).not.toBeInTheDocument();
   });
 
+  it("cannot submit a prior hash after editing a source patch comment", () => {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: /Protocol State Patch/ }));
+    const input = screen.getByRole("textbox", { name: /Compute hash from bundle JSON/ });
+    const compute = screen.getByRole("button", { name: "Compute & use bundle hash" });
+    const submit = screen.getByRole("button", { name: "Submit with wallet" });
+    const paste = (comment: unknown) => fireEvent.change(input, {target: {value: JSON.stringify({
+      version: 1, patch_id: "new-patch", activation_height: 500,
+      changes: [{key: "con_demo.__source__", value: "@export\ndef check():\n    return 17\n", comment}]
+    })}});
+    paste("update");
+    expect(screen.getByText(/Compute the hash for the current bundle/)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    fireEvent.click(compute);
+    expect(submit).toBeEnabled();
+    paste({b: 2, a: 1});
+    expect(submit).toBeDisabled();
+    fireEvent.click(compute);
+    expect(screen.getByText(/source patch comment/i)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    paste("");
+    fireEvent.click(compute);
+    expect(submit).toBeEnabled();
+    const hash = screen.getByRole("textbox", { name: "Bundle hash" });
+    fireEvent.change(hash, {target: {value: "a".repeat(64)}});
+    expect(submit).toBeDisabled();
+    fireEvent.change(input, {target: {value: ""}});
+    expect(submit).toBeEnabled();
+  });
+
   it("keeps a computed state patch hash tied to the bundle's id and exact activation height", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Create" }));

@@ -34,6 +34,7 @@ interface CallIntent {
 type SimulationOutcome = { result: string } | { error: string };
 
 interface HashedBundle {
+  source: string;
   hash: string;
   patchId: string;
   activationHeight: string;
@@ -107,6 +108,7 @@ export function CreateProposal({
     if (template === "state_patch") {
       const id = patchId.trim();
       const hash = bundleHash.trim();
+      requireCurrentBundle(bundleJson, hash, hashedBundle);
       if (!id) throw new Error("Patch id is required");
       if (!hash) throw new Error("Bundle hash is required");
       if (!/^\d+$/.test(activationHeight) || BigInt(activationHeight) <= 0n) {
@@ -159,6 +161,7 @@ export function CreateProposal({
     kwargsJson,
     patchId,
     bundleHash,
+    bundleJson,
     hashedBundle,
     activationHeight,
     uri,
@@ -342,7 +345,7 @@ export function CreateProposal({
                   const bundle = parseStatePatchBundle(bundleJson);
                   const hash = computeStatePatchBundleHash(bundle);
                   const height = String(bundle.activation_height);
-                  setHashedBundle({ hash, patchId: bundle.patch_id, activationHeight: height });
+                  setHashedBundle({ source: bundleJson, hash, patchId: bundle.patch_id, activationHeight: height });
                   setBundleHash(hash);
                   setPatchId(bundle.patch_id);
                   setActivationHeight(height);
@@ -443,6 +446,12 @@ export function CreateProposal({
       </div>
     </section>
   );
+}
+
+function requireCurrentBundle(source: string, hash: string, bundle: HashedBundle | null): void {
+  if (source.trim() && (bundle?.source !== source || bundle.hash !== hash)) {
+    throw new Error("Compute the hash for the current bundle or clear the JSON to enter a hash manually.");
+  }
 }
 
 function matchesBundleIdentity(bundle: HashedBundle | null, hash: string, patchId: string, height: bigint): boolean {
