@@ -187,3 +187,23 @@ it.each([null, 50])("returns the captured prefix when registration appends durin
     Array.from({ length: 25 }, (_, index) => `node-${index + 2}`),
   );
 });
+
+it("rejects a validator listed as both active and a candidate across a promotion", async () => {
+  const service = unavailableMembership("get_pending_candidates");
+  vi.spyOn(XianReadClient.prototype, "abciValue").mockResolvedValue([record(0)]);
+  await expect(service.validators("local")).rejects.toThrow("inconsistent validator registry");
+});
+
+it.each([true, false])("rejects a registry scan disagreeing with active membership (%s)", async (active) => {
+  const { service } = registry(1, () => ({
+    validators: [{ ...record(0), active }], next_cursor: null,
+  }), active ? [] : [record(0)]);
+  await expect(service.validators("local")).rejects.toThrow("inconsistent validator registry");
+});
+
+it("rejects pending registrations misclassified as inactive across membership reads", async () => {
+  const { service } = registry(1, () => ({
+    validators: [{ ...record(0), pending_registration: true }], next_cursor: null,
+  }), []);
+  await expect(service.validators("local")).rejects.toThrow("inconsistent validator registry");
+});

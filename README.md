@@ -130,9 +130,9 @@ next unlock applies to the earliest dated record; check each record's own time
 before claiming.
 
 In **Validator Governance**, **Update policy** can set the limit on new voting
-power, the consecutive-miss jail threshold, the downtime slash, and the
-downtime unjail cooldown. A rejected preflight shows the chain's error before
-the operator decides whether to submit.
+power. The policy view marks downtime settings as inactive on Malachite and
+the proposal form omits them. A rejected preflight shows the chain's error
+before the operator decides whether to submit.
 
 **Simulate** displays the result for the current proposal call, network, and
 sender. Editing the call or changing its network or sender hides that result.
@@ -240,6 +240,9 @@ Validator registry reads capture the initial append-only registry count and
 return that prefix, so registrations during the scan do not extend it. Invalid,
 incomplete, repeated or failed pages fail the request instead of reporting an
 empty inactive list. Active and candidate reads must also return valid lists.
+The service rejects a validator listed as both active and a candidate, as well
+as registry pages that contradict the active set or omit a pending or approved
+member from the candidate list. These reads can span a membership change.
 If both the contract read and its ABCI fallback fail, the service cannot
 classify the remaining records as inactive. The console displays an unavailable notice and marks any
 previously loaded records as stale. The membership contract must expose both

@@ -31,7 +31,7 @@ import type {
   VoteRecord
 } from "../shared/types.js";
 import { XianReadClient } from "./rpc.js";
-import { readMembership, readValidatorRegistry } from "./validatorRegistry.js";
+import { inactiveValidators, readMembership, readValidatorRegistry } from "./validatorRegistry.js";
 
 /**
  * Cap how many proposal lookups run at once so a large governance history
@@ -262,15 +262,9 @@ export class GovernanceService {
     ]);
     const active = activeRaw.map((record) => normalizeValidator(record, true));
     const candidates = candidatesRaw.map((record) => normalizeValidator(record, false));
-    const complete = allRaw.map((record) => normalizeValidator(record, false));
-    const visibleAccounts = new Set(
-      [...active, ...candidates].map((validator) => validator.account),
-    );
-    return {
-      active,
-      candidates,
-      inactive: complete.filter((validator) => !visibleAccounts.has(validator.account))
-    };
+    const inactive = inactiveValidators(allRaw, activeRaw, candidatesRaw)
+      .map((record) => normalizeValidator(record, false));
+    return { active, candidates, inactive };
   }
 
   async statePatches(networkId: string): Promise<StatePatchListResponse> {

@@ -65,3 +65,27 @@ export async function readValidatorRegistry(client: XianReadClient, contract: st
   }
   return records;
 }
+
+/** These independent RPC reads can straddle a finalized membership change. */
+export function inactiveValidators(
+  records: Record<string, unknown>[],
+  active: Record<string, unknown>[],
+  candidates: Record<string, unknown>[],
+) {
+  const members = new Set(active.map((record) => record.account));
+  const pending = new Set(candidates.map((record) => record.account));
+  if (candidates.some((record) => members.has(record.account))) {
+    throw new Error("inconsistent validator registry membership");
+  }
+  return records.filter(({ account, active, pending_registration, status }) => {
+    const member = members.has(account);
+    const candidate = pending.has(account);
+    if (typeof active === "boolean" && active !== member) {
+      throw new Error("inconsistent validator registry active set");
+    }
+    if ((pending_registration === true || status === "approved") && !candidate) {
+      throw new Error("inconsistent validator registry candidate set");
+    }
+    return !member && !candidate;
+  });
+}
