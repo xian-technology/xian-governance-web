@@ -413,17 +413,17 @@ describe("App", () => {
     fireEvent.change(height, { target: { value: "200" } });
     fireEvent.change(screen.getByRole("textbox", { name: /Compute hash from bundle JSON/ }), {
       target: {
-        value: '{"version":1,"patch_id":"new-patch","activation_height":9007199254740993,"changes":[{"key":"con_test.value","value":2}]}',
+        value: '{"version":1,"patch_id":"new-patch","activation_height":9007199254740991,"changes":[{"key":"con_test.value","value":2}]}',
       },
     });
     fireEvent.click(screen.getByRole("button", { name: "Compute & use bundle hash" }));
 
     expect(patchId).toHaveValue("new-patch");
-    expect(height).toHaveValue("9007199254740993");
+    expect(height).toHaveValue("9007199254740991");
     const submit = screen.getByRole("button", { name: "Submit with wallet" });
     expect(submit).toBeEnabled();
 
-    fireEvent.change(height, { target: { value: "9007199254740994" } });
+    fireEvent.change(height, { target: { value: "9007199254740990" } });
     expect(screen.getByText(/must match the bundle used to compute this hash/)).toBeInTheDocument();
     expect(submit).toBeDisabled();
   });

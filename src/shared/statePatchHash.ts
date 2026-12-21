@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 
-import { JsonNumber, parseLosslessJson } from "./losslessJson.js";
+import { parseLosslessJson } from "./losslessJson.js";
 
 import { isRecord } from "./format.js";
 
@@ -12,9 +12,9 @@ export interface StatePatchChange {
 }
 
 export interface StatePatchBundle {
-  version: number | JsonNumber;
+  version: number;
   patch_id: string;
-  activation_height: number | JsonNumber;
+  activation_height: number;
   governance_contract?: string;
   chain_id?: string | null;
   summary?: unknown;
@@ -71,8 +71,8 @@ export function parseStatePatchBundle(input: unknown): StatePatchBundle {
     governance_contract, chain_id, summary: value.summary, uri: value.uri, changes};
 }
 
-function bundleVersion(value: unknown): number | JsonNumber {
-  if (value === 1 || value instanceof JsonNumber && Number(value.source) === 1) return value;
+function bundleVersion(value: unknown): number {
+  if (value === 1) return value;
   throw new Error("bundle version must be 1");
 }
 
@@ -81,10 +81,9 @@ function requiredText(value: unknown, name: string): string {
   return value;
 }
 
-function positiveInteger(value: unknown): number | JsonNumber {
-  if (value instanceof JsonNumber && value.integer && BigInt(value.source) > 0n) return value;
+function positiveInteger(value: unknown): number {
   if (typeof value === "number" && Number.isSafeInteger(value) && value > 0) return value;
-  throw new Error("activation_height must be a positive integer; paste original JSON for large integers");
+  throw new Error("activation_height must be a positive safe integer");
 }
 
 function checkedComment(key: string, comment: unknown): unknown {
@@ -115,9 +114,8 @@ function compareCodePoints(left: string, right: string): number {
 }
 
 function canonicalJson(value: unknown): string {
-  if (value instanceof JsonNumber) return value.canonical();
   if (typeof value === "number" && (!Number.isSafeInteger(value) || Object.is(value, -0))) {
-    throw new Error("paste original bundle JSON to preserve numeric types and precision");
+    throw new Error("V2 JSON requires canonical safe integers or __big_int__; use __fixed__ for fractions");
   }
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(",")}]`;

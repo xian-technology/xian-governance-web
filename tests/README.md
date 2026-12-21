@@ -31,5 +31,7 @@ client helpers, wallet integration, and the canonical state-patch hash.
 State-patch numeric fixtures are captured through the sibling node’s actual
 `StatePatchManager._load_bundle_file` using
 `../xian-abci/.venv/bin/python scripts/capture-state-patch-fixtures.py`. They
-include fixed boundaries and 500 seeded binary64 samples; browser tests consume
-the original JSON text and compare the resulting digest.
+include safe-integer boundaries, tagged `__fixed__` and `__big_int__` values
+and 500 seeded binary64 samples. Each fixture records the node's digest or
+that the node refused the file; browser tests consume the original JSON text
+and must reach the same result.

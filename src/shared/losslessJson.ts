@@ -1,31 +1,15 @@
-/** A JSON number retains whether Python's decoder creates an int or a float. */
-export class JsonNumber {
-  readonly integer: boolean;
-  constructor(readonly source: string) {
-    this.integer = !/[.eE]/.test(source);
-    if (!this.integer && !Number.isFinite(Number(source))) {
-      throw new Error("non-finite JSON numbers are unsupported");
-    }
-  }
-  toString(): string { return this.source; }
-  canonical(): string {
-    if (this.integer) return BigInt(this.source).toString();
-    return pythonFloat(Number(this.source));
-  }
+const FRACTION = "V2 fractional JSON numbers require __fixed__";
+const UNSAFE = "V2 JSON requires canonical safe integers or __big_int__";
+
+/** The node's V2 rule for a numeric token: a safe integer other than -0. */
+function wireInteger(token: string): number {
+  if (/[.eE]/.test(token)) throw new Error(FRACTION);
+  const value = Number(token);
+  if (token === "-0" || !Number.isSafeInteger(value)) throw new Error(UNSAFE);
+  return value;
 }
 
-function pythonFloat(value: number): string {
-  if (Object.is(value, -0)) return "-0.0";
-  const [mantissa, exponentText] = value.toExponential().split("e") as [string, string];
-  const exponent = Number(exponentText);
-  if (exponent < -4 || exponent >= 16) {
-    return `${mantissa}e${exponent < 0 ? "-" : "+"}${String(Math.abs(exponent)).padStart(2, "0")}`;
-  }
-  const text = String(value);
-  return Number.isInteger(value) ? `${text}.0` : text;
-}
-
-/** Strict JSON grammar, retaining numeric tokens; duplicate members use the last value. */
+/** Strict V2 JSON grammar, as the node loads bundle files; duplicate members use the last value. */
 export function parseLosslessJson(text: string): unknown {
   if (text.length > 1_048_576) throw new Error("bundle JSON is too large");
   return new JsonReader(text).parse();
@@ -70,7 +54,7 @@ class JsonReader {
     const match = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(this.text.slice(this.offset));
     if (!match) this.fail();
     this.offset += match[0].length;
-    return new JsonNumber(match[0]);
+    return wireInteger(match[0]);
   }
   private array(depth: number): unknown[] {
     const items: unknown[] = [];

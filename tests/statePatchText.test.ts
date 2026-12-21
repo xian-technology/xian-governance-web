@@ -3,8 +3,11 @@ import fixtures from "./fixtures/state-patch-node.json";
 import { computeStatePatchBundleHash, parseStatePatchBundle } from "../src/shared/statePatchHash";
 
 describe("original bundle JSON", () => {
-  it.each(fixtures)("matches node loader for $source", ({source, hash}) => {
+  it.each(fixtures.filter(fixture => "hash" in fixture))("matches node loader hash for $source", ({source, hash}) => {
     expect(computeStatePatchBundleHash(parseStatePatchBundle(source))).toBe(hash);
+  });
+  it.each(fixtures.filter(fixture => "rejected" in fixture))("rejects like the node loader $source", ({source}) => {
+    expect(() => parseStatePatchBundle(source)).toThrow(/^V2 .*JSON/);
   });
   const bundle = {version: 1, patch_id: "valid-patch", activation_height: 12, changes: [{key: "con_x.value", value: 1}]};
   it.each([0, -1, 1.2, null])("rejects invalid activation height %s", height => {
