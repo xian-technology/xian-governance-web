@@ -10,6 +10,8 @@ import {
   sendGovernanceCall,
   type useXianWallet
 } from "./wallet";
+import { parseActivationHeight, parseJsonObject } from "./proposalInputs";
+import { parseComponents, parseProtocol } from "./protocolProposal";
 import {
   buildValidatorArg,
   getVoteTypeSpec,
@@ -23,7 +25,7 @@ import {
 } from "../shared/statePatchHash";
 import type { GovernanceOverview } from "../shared/types";
 
-type Template = "contract_call" | "state_patch" | "validator_vote";
+type Template = "contract_call" | "state_patch" | "protocol_upgrade" | "protocol_cancel" | "validator_vote";
 
 interface CallIntent {
   contract: string;
@@ -61,12 +63,18 @@ export function CreateProposal({
   const [summary, setSummary] = useState("");
   const [kwargsJson, setKwargsJson] = useState("{}");
 
-  // state_patch
-  const [patchId, setPatchId] = useState("");
-  const [bundleHash, setBundleHash] = useState("");
+  // state_patch and protocol_upgrade
   const [activationHeight, setActivationHeight] = useState("");
   const [uri, setUri] = useState("");
   const [emergency, setEmergency] = useState(false);
+
+  // protocol_upgrade and protocol_cancel
+  const [protocol, setProtocol] = useState("");
+  const [componentsJson, setComponentsJson] = useState("");
+
+  // state_patch
+  const [patchId, setPatchId] = useState("");
+  const [bundleHash, setBundleHash] = useState("");
   const [bundleJson, setBundleJson] = useState("");
   const [hashedBundle, setHashedBundle] = useState<HashedBundle | null>(null);
 
@@ -84,9 +92,7 @@ export function CreateProposal({
 
   const latestHeight = overview?.chain.latestHeight ?? null;
   const nextHeight = latestHeight == null ? null : BigInt(latestHeight) + 1n;
-  const minDelay = emergency
-    ? overview?.governance.emergencyPatchDelayBlocks ?? null
-    : overview?.governance.minPatchDelayBlocks ?? null;
+  const minDelay = activationDelay(overview?.governance, template, emergency);
   const minActivationHeight =
     nextHeight != null && minDelay != null ? nextHeight + BigInt(minDelay) : null;
 
@@ -100,7 +106,7 @@ export function CreateProposal({
         kwargs: {
           target_contract: targetContract.trim(),
           target_function: targetFunction.trim(),
-          kwargs: parseJsonObject(kwargsJson),
+          kwargs: parseJsonObject(kwargsJson, "Kwargs"),
           summary
         }
       };
@@ -111,15 +117,9 @@ export function CreateProposal({
       requireCurrentBundle(bundleJson, hash, hashedBundle);
       if (!id) throw new Error("Patch id is required");
       if (!hash) throw new Error("Bundle hash is required");
-      if (!/^\d+$/.test(activationHeight) || BigInt(activationHeight) <= 0n) {
-        throw new Error("Activation height must be a positive integer");
-      }
-      const height = BigInt(activationHeight);
+      const height = parseActivationHeight(activationHeight, minActivationHeight);
       if (!matchesBundleIdentity(hashedBundle, hash, id, height)) {
         throw new Error("Patch id and activation height must match the bundle used to compute this hash.");
-      }
-      if (minActivationHeight != null && height < minActivationHeight) {
-        throw new Error(`Activation height must be ≥ ${minActivationHeight}.`);
       }
       return {
         contract: contracts.governanceContract,
@@ -132,6 +132,29 @@ export function CreateProposal({
           uri,
           emergency
         }
+      };
+    }
+    if (template === "protocol_upgrade") {
+      return {
+        contract: contracts.governanceContract,
+        function: "propose_protocol_upgrade",
+        kwargs: {
+          protocol: parseProtocol(protocol),
+          components: parseComponents(componentsJson),
+          activation_height: parseContractJson(
+            parseActivationHeight(activationHeight, minActivationHeight).toString()
+          ),
+          summary,
+          uri,
+          emergency
+        }
+      };
+    }
+    if (template === "protocol_cancel") {
+      return {
+        contract: contracts.governanceContract,
+        function: "propose_protocol_cancel",
+        kwargs: { protocol: parseProtocol(protocol), summary, emergency }
       };
     }
     if (!voteSpec) throw new Error("Unknown vote type");
@@ -166,6 +189,8 @@ export function CreateProposal({
     activationHeight,
     uri,
     emergency,
+    protocol,
+    componentsJson,
     voteType,
     fieldValues,
     rawArgJson,
@@ -237,6 +262,43 @@ export function CreateProposal({
     setRawArgJson(getVoteTypeSpec(value)?.rawPlaceholder ?? "");
   }
 
+  const summaryField = (
+    <label className="wide">
+      Summary
+      <input value={summary} onChange={(e) => setSummary(e.target.value)} />
+    </label>
+  );
+  const emergencyField = (
+    <label className="checkbox-line">
+      <input
+        type="checkbox"
+        checked={emergency}
+        onChange={(e) => setEmergency(e.target.checked)}
+      />
+      Emergency threshold
+    </label>
+  );
+  const scheduleFields = (
+    <>
+      <label>
+        Activation height
+        <input value={activationHeight} onChange={(e) => setActivationHeight(e.target.value)} />
+      </label>
+      <label>
+        URI
+        <input value={uri} onChange={(e) => setUri(e.target.value)} />
+      </label>
+      {summaryField}
+      {emergencyField}
+      {minActivationHeight != null ? (
+        <div className="effect-note wide">
+          Earliest activation height: {minActivationHeight} (next block {nextHeight} + min delay{" "}
+          {minDelay}).
+        </div>
+      ) : null}
+    </>
+  );
+
   return (
     <section className="panel create-panel">
       <div className="panel-title">
@@ -260,6 +322,20 @@ export function CreateProposal({
           onClick={() => setTemplate("state_patch")}
         />
         <TemplateCard
+          active={template === "protocol_upgrade"}
+          title="Protocol Upgrade"
+          contract={contracts.governanceContract}
+          fn="propose_protocol_upgrade"
+          onClick={() => setTemplate("protocol_upgrade")}
+        />
+        <TemplateCard
+          active={template === "protocol_cancel"}
+          title="Protocol Cancellation"
+          contract={contracts.governanceContract}
+          fn="propose_protocol_cancel"
+          onClick={() => setTemplate("protocol_cancel")}
+        />
+        <TemplateCard
           active={template === "validator_vote"}
           title="Validator Governance"
           contract={contracts.membershipContract}
@@ -278,10 +354,7 @@ export function CreateProposal({
             Target function
             <input value={targetFunction} onChange={(e) => setTargetFunction(e.target.value)} />
           </label>
-          <label className="wide">
-            Summary
-            <input value={summary} onChange={(e) => setSummary(e.target.value)} />
-          </label>
+          {summaryField}
           <label className="wide">
             Kwargs JSON
             <textarea value={kwargsJson} onChange={(e) => setKwargsJson(e.target.value)} />
@@ -300,32 +373,7 @@ export function CreateProposal({
             Bundle hash
             <input value={bundleHash} onChange={(e) => setBundleHash(e.target.value)} />
           </label>
-          <label>
-            Activation height
-            <input value={activationHeight} onChange={(e) => setActivationHeight(e.target.value)} />
-          </label>
-          <label>
-            URI
-            <input value={uri} onChange={(e) => setUri(e.target.value)} />
-          </label>
-          <label className="wide">
-            Summary
-            <input value={summary} onChange={(e) => setSummary(e.target.value)} />
-          </label>
-          <label className="checkbox-line">
-            <input
-              type="checkbox"
-              checked={emergency}
-              onChange={(e) => setEmergency(e.target.checked)}
-            />
-            Emergency threshold
-          </label>
-          {minActivationHeight != null ? (
-            <div className="effect-note wide">
-              Earliest activation height: {minActivationHeight} (next block {nextHeight} + min delay{" "}
-              {minDelay}).
-            </div>
-          ) : null}
+          {scheduleFields}
           <label className="wide">
             Compute hash from bundle JSON (optional)
             <textarea
@@ -358,6 +406,40 @@ export function CreateProposal({
               Compute &amp; use bundle hash
             </button>
           </div>
+        </div>
+      ) : null}
+
+      {template === "protocol_upgrade" || template === "protocol_cancel" ? (
+        <div className="form-grid">
+          <label>
+            Protocol number
+            <input value={protocol} onChange={(e) => setProtocol(e.target.value)} />
+          </label>
+          {template === "protocol_upgrade" ? (
+            <>
+              {scheduleFields}
+              <label className="wide">
+                Components JSON (from the approved release)
+                <textarea
+                  className="json-input"
+                  placeholder='{"execution_revision": "…", "gas_schedule": "…", …}'
+                  value={componentsJson}
+                  onChange={(e) => setComponentsJson(e.target.value)}
+                />
+              </label>
+              <div className="effect-note danger-note wide">
+                Validators without a release that supports this protocol stop at the activation height.
+              </div>
+            </>
+          ) : (
+            <>
+              {summaryField}
+              {emergencyField}
+              <div className="effect-note wide">
+                The node refuses a cancellation approved after the upgrade&apos;s cancel cutoff.
+              </div>
+            </>
+          )}
         </div>
       ) : null}
 
@@ -446,6 +528,18 @@ export function CreateProposal({
       </div>
     </section>
   );
+}
+
+/** The governance delay, in blocks, for the kind of change being scheduled. */
+function activationDelay(
+  governance: GovernanceOverview["governance"] | undefined,
+  template: Template,
+  emergency: boolean
+) {
+  if (template === "protocol_upgrade") {
+    return (emergency ? governance?.emergencyUpgradeDelayBlocks : governance?.minUpgradeDelayBlocks) ?? null;
+  }
+  return (emergency ? governance?.emergencyPatchDelayBlocks : governance?.minPatchDelayBlocks) ?? null;
 }
 
 function requireCurrentBundle(source: string, hash: string, bundle: HashedBundle | null): void {
@@ -544,18 +638,4 @@ function TemplateCard({
       </span>
     </button>
   );
-}
-
-function parseJsonObject(value: string): Record<string, unknown> {
-  let parsed: unknown;
-  try {
-    parsed = parseContractJson(value);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    throw new Error("Kwargs must be valid JSON");
-  }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("Kwargs must be a JSON object");
-  }
-  return parsed as Record<string, unknown>;
 }

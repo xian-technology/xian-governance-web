@@ -180,7 +180,7 @@ export interface StatePatchRecord {
 /**
  * Protocol-governance parameters read from `governance.metadata`, plus the
  * derived approval ratios. Used by the create-proposal wizard to validate
- * state-patch activation heights and to display thresholds.
+ * state-patch and protocol-upgrade activation heights and to display thresholds.
  */
 export interface GovernanceParameters {
   approvalThresholdNumerator: number | string | null;
@@ -190,6 +190,8 @@ export interface GovernanceParameters {
   proposalExpiryDays: number | string | null;
   minPatchDelayBlocks: number | string | null;
   emergencyPatchDelayBlocks: number | string | null;
+  minUpgradeDelayBlocks: number | string | null;
+  emergencyUpgradeDelayBlocks: number | string | null;
 }
 
 export interface NetworkPolicy {

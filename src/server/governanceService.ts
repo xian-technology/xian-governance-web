@@ -47,7 +47,9 @@ const GOVERNANCE_METADATA_KEYS = [
   "emergency_threshold_denominator",
   "proposal_expiry_days",
   "min_patch_delay_blocks",
-  "emergency_patch_delay_blocks"
+  "emergency_patch_delay_blocks",
+  "min_upgrade_delay_blocks",
+  "emergency_upgrade_delay_blocks"
 ] as const;
 
 const PROTOCOL_EVENTS = [
@@ -154,7 +156,9 @@ export class GovernanceService {
       ),
       proposalExpiryDays: exactInteger(byKey.get("proposal_expiry_days")),
       minPatchDelayBlocks: exactInteger(byKey.get("min_patch_delay_blocks")),
-      emergencyPatchDelayBlocks: exactInteger(byKey.get("emergency_patch_delay_blocks"))
+      emergencyPatchDelayBlocks: exactInteger(byKey.get("emergency_patch_delay_blocks")),
+      minUpgradeDelayBlocks: exactInteger(byKey.get("min_upgrade_delay_blocks")),
+      emergencyUpgradeDelayBlocks: exactInteger(byKey.get("emergency_upgrade_delay_blocks"))
     };
   }
 

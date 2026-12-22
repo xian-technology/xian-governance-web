@@ -48,7 +48,12 @@ describe("App", () => {
             pendingProposals: 1,
             expiringSoon: 0,
             scheduledPatches: 0,
-            governance: { minPatchDelayBlocks: 20, emergencyPatchDelayBlocks: 5 }
+            governance: {
+              minPatchDelayBlocks: 20,
+              emergencyPatchDelayBlocks: 5,
+              minUpgradeDelayBlocks: 50,
+              emergencyUpgradeDelayBlocks: 10
+            }
           });
         }
         if (url === "/api/networks/local/proposals") {
@@ -456,6 +461,77 @@ describe("App", () => {
       expect(submit).toBeEnabled();
     },
   );
+
+  const COMPONENTS = {
+    execution_revision: "xvm-execution-24",
+    gas_schedule: "xvm-gas-2",
+    bytecode_version: "xvm-1",
+    set_codec: "set-1",
+    compiler_admission_revision: "12",
+    tx_admission_revision: "tx-1",
+    account_authorization_revision: "account-1",
+    state_root: "xian-state-root-v4"
+  };
+
+  function openTemplate(name: RegExp) {
+    renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name }));
+    return screen.getByRole("button", { name: "Submit with wallet" });
+  }
+
+  function fill(name: string | RegExp, value: string) {
+    fireEvent.change(screen.getByRole("textbox", { name }), { target: { value } });
+  }
+
+  function previewedCall() {
+    return JSON.parse(document.querySelector(".proposal-review pre")!.textContent!);
+  }
+
+  it.each([[false, 150, 151], [true, 110, 111]])(
+    "builds a protocol upgrade from the next block and upgrade delay when emergency is %s",
+    async (emergency, tooSoon, earliest) => {
+      const submit = openTemplate(/Protocol Upgrade/);
+      await screen.findByText(/Earliest activation height/);
+      if (emergency) fireEvent.click(screen.getByRole("checkbox", { name: "Emergency threshold" }));
+      fill("Protocol number", "2");
+      fill(/Components JSON/, JSON.stringify(COMPONENTS));
+      fill("Summary", "Release 0.6");
+      fill("URI", "https://example.org/release");
+
+      fill("Activation height", String(tooSoon));
+      expect(submit).toBeDisabled();
+      expect(screen.getByText(`Activation height must be ≥ ${earliest}.`)).toBeInTheDocument();
+      fill("Activation height", String(earliest));
+      expect(submit).toBeEnabled();
+      expect(previewedCall()).toEqual({
+        contract: "governance",
+        function: "propose_protocol_upgrade",
+        kwargs: {
+          protocol: 2,
+          components: COMPONENTS,
+          activation_height: earliest,
+          summary: "Release 0.6",
+          uri: "https://example.org/release",
+          emergency
+        }
+      });
+    },
+  );
+
+  it("builds a cancellation for a scheduled protocol", () => {
+    const submit = openTemplate(/Protocol Cancellation/);
+    expect(submit).toBeDisabled();
+    fill("Protocol number", "3");
+    fill("Summary", "Found a fault");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Emergency threshold" }));
+    expect(submit).toBeEnabled();
+    expect(previewedCall()).toEqual({
+      contract: "governance",
+      function: "propose_protocol_cancel",
+      kwargs: { protocol: 3, summary: "Found a fault", emergency: true }
+    });
+  });
 
   it("shows the error returned by the simulation API", async () => {
     const originalFetch = globalThis.fetch;

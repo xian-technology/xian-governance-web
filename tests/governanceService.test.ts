@@ -270,3 +270,16 @@ it("shows the approval of a protocol change in the proposal's timeline", async (
   const proposal = await new GovernanceService([network]).proposal("local", "protocol", 7);
   expect(proposal?.timeline?.map((event) => event.title)).toEqual(["Protocol Change Approved #7"]);
 });
+
+it("reads the patch and upgrade delays from the governance contract", async () => {
+  const service = new GovernanceService([{ id: "local", name: "Local", rpcUrl: "http://localhost",
+    governanceContract: "governance", membershipContract: "validators" }]);
+  const delays: Record<string, number> = { min_patch_delay_blocks: 20, emergency_patch_delay_blocks: 5,
+    min_upgrade_delay_blocks: 1209600, emergency_upgrade_delay_blocks: 86400 };
+  vi.spyOn(XianReadClient.prototype, "getState").mockImplementation(async (contract, name, keys) =>
+    contract === "governance" && name === "metadata" ? delays[String(keys?.[0])] ?? null : null);
+  expect(await service.governanceParameters("local")).toMatchObject({
+    minPatchDelayBlocks: 20, emergencyPatchDelayBlocks: 5,
+    minUpgradeDelayBlocks: 1209600, emergencyUpgradeDelayBlocks: 86400
+  });
+});

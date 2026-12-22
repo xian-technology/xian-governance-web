@@ -59,6 +59,8 @@ Useful contract exports:
 
 - `propose_contract_call(target_contract, target_function, kwargs, summary)`
 - `propose_state_patch(patch_id, bundle_hash, activation_height, summary, uri, emergency)`
+- `propose_protocol_upgrade(protocol, components, activation_height, summary, uri, emergency)`
+- `propose_protocol_cancel(protocol, summary, emergency)`
 - `vote(proposal_id, support)`
 - `expire_proposal(proposal_id)`
 - `get_proposal(proposal_id)`
@@ -243,6 +245,8 @@ Protocol governance:
 
 - contract call
 - state patch
+- protocol upgrade
+- protocol cancellation
 
 Validator governance:
 
