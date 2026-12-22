@@ -1,4 +1,4 @@
-import { isExpiringSoon } from "../shared/format";
+import { isExpiringSoon, isPastExpiry } from "../shared/format";
 import type { GovernanceLayer, ProposalStatus, ProposalSummary } from "../shared/types";
 
 export interface ProposalFilters {
@@ -55,4 +55,16 @@ function matchesSearch(proposal: ProposalSummary, search: string): boolean {
     .join(" ")
     .toLowerCase();
   return haystack.includes(needle);
+}
+
+/** Order open proposals by how soon voting closes; ended votes come last. */
+export function byUrgency(left: ProposalSummary, right: ProposalSummary): number {
+  return (
+    Number(isPastExpiry(left.expiresAt)) - Number(isPastExpiry(right.expiresAt)) ||
+    closingTime(left) - closingTime(right)
+  );
+}
+
+function closingTime({ expiresAt }: ProposalSummary): number {
+  return expiresAt ? Date.parse(expiresAt) : Number.MAX_SAFE_INTEGER;
 }

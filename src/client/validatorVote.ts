@@ -180,15 +180,15 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
     value: "reward_change",
     label: "Reward change",
     description:
-      "Update the rewards split configuration (raw payload): " +
-      "[validators, burn, foundation, developer], four non-negative ratios summing to 1.",
+      "Set the reward split between validators, burn, foundation and developer, in that order: " +
+      "four non-negative ratios summing to 1.",
     shape: "raw",
     rawPlaceholder: "[0.70, 0, 0, 0.30]"
   },
   {
     value: "dao_payout",
     label: "DAO payout",
-    description: "Transfer funds out of the DAO (raw payload).",
+    description: "Transfer funds out of the DAO.",
     dangerous: true,
     shape: "raw",
     rawPlaceholder: '{"contract_name": "currency", "amount": 1000, "to": "<account>"}'

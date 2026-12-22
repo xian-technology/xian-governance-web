@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_FILTERS, matchesFilters, type ProposalFilters } from "../src/client/proposalFilters";
+import { byUrgency, DEFAULT_FILTERS, matchesFilters, type ProposalFilters } from "../src/client/proposalFilters";
 import type { ProposalSummary } from "../src/shared/types";
 
 const soon = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -67,5 +67,16 @@ describe("proposal list filters", () => {
     expect(shows({ search: "bob" })).toBe(false);
     expect(shows({ search: "   " })).toBe(true);
     expect(shows({ search: "bob" }, { proposer: null })).toBe(false);
+  });
+});
+
+describe("open proposal order", () => {
+  it("puts the vote that closes next first and ended votes last", () => {
+    const ended = proposal({ proposalId: 1, expiresAt: "2026-01-01T00:00:00Z" });
+    const next = proposal({ proposalId: 2, expiresAt: soon() });
+    const distant = proposal({ proposalId: 3, expiresAt: later() });
+    const undated = proposal({ proposalId: 4, expiresAt: null });
+    expect([ended, undated, distant, next].sort(byUrgency).map(({ proposalId }) => proposalId))
+      .toEqual([2, 3, 4, 1]);
   });
 });

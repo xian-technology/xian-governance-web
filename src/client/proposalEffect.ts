@@ -1,7 +1,8 @@
 import type { ProposalSummary } from "../shared/types";
+import { getVoteTypeSpec } from "./validatorVote";
 
 type Effect = Pick<ProposalSummary, "kind"> &
-  Partial<Pick<ProposalSummary, "activationHeight" | "protocol" | "targetContract" | "targetFunction">>;
+  Partial<Pick<ProposalSummary, "activationHeight" | "protocol" | "targetContract" | "targetFunction" | "type">>;
 
 /** What approving a proposal does, in one sentence. */
 export function proposalEffect(proposal: Effect): string {
@@ -17,6 +18,7 @@ export function proposalEffect(proposal: Effect): string {
     case "protocol_cancel":
       return `Cancels the scheduled upgrade to protocol ${proposal.protocol} once approved, unless its cancel cutoff has passed.`;
     default:
-      return "Applies a validator-set / policy change on approval.";
+      return getVoteTypeSpec(proposal.type ?? "")?.description
+        ?? "Applies a validator-set / policy change on approval.";
   }
 }

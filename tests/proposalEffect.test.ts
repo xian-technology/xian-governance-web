@@ -15,6 +15,12 @@ describe("proposalEffect", () => {
     );
   });
 
+  it("says what a known validator vote does", () => {
+    expect(proposalEffect({ kind: "validator_vote", type: "topic_vote" })).toBe(
+      "Signal-only vote on a free-form topic. No chain state changes.",
+    );
+  });
+
   it("keeps the effects of the other kinds", () => {
     expect(proposalEffect({ kind: "state_patch", activationHeight: 9 })).toBe(
       "Schedules a state patch at block 9 once approved.",
