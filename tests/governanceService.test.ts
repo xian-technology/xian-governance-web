@@ -179,6 +179,30 @@ it("lists proposals newest first and breaks creation-time ties by proposal id", 
   expect(proposals.every((proposal) => proposal.viewer === null)).toBe(true);
 });
 
+it("reads only the viewer's own vote for each listed proposal", async () => {
+  const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
+    governanceContract: "governance", membershipContract: "validators" };
+  const members = Array.from({ length: 50 }, (_, index) => `member-${index}`);
+  vi.spyOn(XianReadClient.prototype, "getChainStatus").mockResolvedValue(
+    { chainId: "local", latestHeight: 1, catchingUp: false, nodeMoniker: null });
+  vi.spyOn(XianReadClient.prototype, "recentEvents").mockRejectedValue(new Error("no bds"));
+  vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue(members);
+  const getState = vi.spyOn(XianReadClient.prototype, "getState").mockImplementation(async (_contract, name, keys) =>
+    name === "proposal_count" ? 4 : keys?.[1] !== "member-7" ? null
+      : name === "proposal_votes" ? "no" : name === "proposal_vote_weights" ? 5 : null);
+  vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
+    method === "get_proposal" ? { kind: "contract_call", status: "pending" } : members);
+  const service = new GovernanceService([network]);
+
+  const { proposals } = await service.proposals("local", "member-7");
+  const outsider = await service.proposals("local", "stranger");
+
+  expect(proposals.map((proposal) => proposal.viewer)).toEqual(
+    Array(4).fill({ account: "member-7", eligible: false, hasVoted: true, vote: "no", weight: 5, isProposer: false }));
+  expect(outsider.proposals[0]?.viewer).toMatchObject({ eligible: false, hasVoted: false, weight: 0 });
+  expect(getState.mock.calls.length).toBeLessThan(25);
+});
+
 it("has no viewer state for a proposal read without an account", async () => {
   const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
     governanceContract: "governance", membershipContract: "validators" };

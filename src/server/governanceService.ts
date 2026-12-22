@@ -71,6 +71,8 @@ const PROPOSAL_SUMMARY_CACHE_MS = 10_000;
 
 type ProposalFetchOptions = {
   includeVotes?: boolean;
+  /** Read only this account's vote instead of every voter's. */
+  voter?: string;
 };
 
 export class GovernanceService {
@@ -199,7 +201,7 @@ export class GovernanceService {
     // call inside `enrichSummariesWithRecentHistory`.
     const includeVotes = Boolean(account);
     const [details, latestHeight] = await Promise.all([
-      this.proposalDetails(networkId, { includeVotes }),
+      this.proposalDetails(networkId, { includeVotes, voter: account ?? undefined }),
       account ? this.latestHeight(networkId) : null
     ]);
     const summaries = details.map((detail) => toSummary(detail, account, latestHeight));
@@ -366,7 +368,8 @@ export class GovernanceService {
       (proposalId) =>
         this.protocolProposal(networkId, proposalId, {
           includeHistory: false,
-          includeVotes: options.includeVotes ?? true
+          includeVotes: options.includeVotes ?? true,
+          voter: options.voter
         }),
     );
     return proposals.filter((proposal): proposal is ProposalDetail => proposal !== null);
@@ -375,7 +378,7 @@ export class GovernanceService {
   private async protocolProposal(
     networkId: string,
     proposalId: number,
-    options: { includeHistory?: boolean; includeVotes?: boolean } = {},
+    options: ProposalFetchOptions & { includeHistory?: boolean } = {},
   ): Promise<ProposalDetail | null> {
     const includeHistory = options.includeHistory ?? true;
     const includeVotes = options.includeVotes ?? true;
@@ -404,7 +407,7 @@ export class GovernanceService {
       protocol: raw.protocol,
       components: raw.components
     };
-    const votes = includeVotes ? await this.protocolVoteRecords(networkId, proposalId) : [];
+    const votes = includeVotes ? await this.protocolVoteRecords(networkId, proposalId, options.voter) : [];
     const summary = normalizeProposal({
       networkId,
       layer: "protocol",
@@ -448,10 +451,7 @@ export class GovernanceService {
     };
   }
 
-  private async protocolVoteRecords(
-    networkId: string,
-    proposalId: number,
-  ): Promise<VoteRecord[]> {
+  private async protocolVoters(networkId: string, proposalId: number): Promise<string[]> {
     const client = this.clientFor(networkId);
     const network = this.networkById(networkId);
     const weightSuffixes = await client
@@ -462,7 +462,17 @@ export class GovernanceService {
     const currentMembers = await client
       .call<string[]>(network.governanceContract, "get_members", {})
       .catch(() => []);
-    const voters = Array.from(new Set([...currentMembers, ...weightSuffixes]));
+    return Array.from(new Set([...currentMembers, ...weightSuffixes]));
+  }
+
+  private async protocolVoteRecords(
+    networkId: string,
+    proposalId: number,
+    onlyVoter?: string,
+  ): Promise<VoteRecord[]> {
+    const client = this.clientFor(networkId);
+    const network = this.networkById(networkId);
+    const voters = onlyVoter ? [onlyVoter] : await this.protocolVoters(networkId, proposalId);
     const records = await Promise.all(
       voters.map(async (voter): Promise<VoteRecord> => {
         const [vote, weight] = await Promise.all([
