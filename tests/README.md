@@ -9,7 +9,10 @@ client helpers, wallet integration, and the canonical state-patch hash.
 
 - `api.test.ts`, `rpc.test.ts`, `config.test.ts` — server API,
   environment configuration, and node-read behavior.
-- `App.test.tsx` — client rendering and view behavior.
+- `App.test.tsx` — client rendering, navigation, and page behavior.
+- `router.test.ts`, `present.test.ts`, `validatorLifecycle.test.ts`,
+  `proposalFilters.test.ts` — page addresses, wording and numbers, validator
+  next steps, and list order.
 - `ProposalVoteActions.test.tsx` — confirmed out-of-chi retries, current
   eligibility and chi estimates, wallet context changes, and fresh approval.
 - `wallet.test.ts`, `validatorVote.test.ts` — injected-wallet flows and vote

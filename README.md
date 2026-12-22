@@ -63,9 +63,11 @@ Express serves the built client bundle.
 
 ## Principles
 
-- **Validator operations, not marketing.** The first screen is a dense
-  governance dashboard with actionable proposal, validator, and state-patch
-  information.
+- **Validator operations, not marketing.** The first screen answers "what
+  needs my vote?" and then shows the network and recent activity.
+- **Red means attention.** The seal red marks what needs the user or went
+  wrong, never decoration. Motion shows a change (a vote recorded, a page
+  opened) and stops when the system asks for reduced motion.
 - **Wallet-first signing.** Votes and proposal creation are submitted through
   the injected wallet provider. Users review and sign the exact chain call in
   their wallet.
@@ -118,13 +120,13 @@ Offset-aware timestamps retain their supplied offset; absent times remain null.
 
 | Area | What the app does |
 | --- | --- |
-| Dashboard | Shows chain height, chain id, active validator count, total voting weight, pending / expiring proposals, scheduled patches, and a "needs your vote" queue derived from the connected account's eligibility. |
+| Overview | Opens on what needs your vote (or, without a wallet, on what is open), the state of the network, the next scheduled state patch, and recent governance activity. |
 | Proposals | Lists protocol and validator-governance proposals in one filterable view (layer, status, type, needs-my-vote, emergency, expiring-soon, free-text search) with status, type, generated title, vote totals, weights, and thresholds. |
-| Proposal detail | Shows proposal metadata, threshold progress, an effect/risk preview, per-account eligibility, a voter matrix that distinguishes "not voted" from "ineligible", off-chain references (explicit URI plus links detected in summaries), raw payload JSON, and wallet-backed yes / no / expire actions. Signing is blocked on a wallet/network chain-id mismatch. A confirmed vote that runs out of chi offers an explicit "Vote again" action: it checks current eligibility, simulates the same choice again, and requests a new wallet approval with estimated chi plus the 2-chi margin. The failed transaction fee remains charged; uncertain confirmations and other failures are not retried automatically. |
-| Proposal creation | Typed wizard for protocol contract-call, protocol state-patch, and all validator-governance vote types, with local validation, immutable recovery-vote enforcement, state-patch activation-height checks, an exact-call preview, and a `/simulate` preflight before signing through the injected wallet. |
+| Proposal page | Every proposal has its own address, `/proposals/<layer>/<id>`, for sharing. Shows its metadata, a quorum track with one segment per validator and a threshold mark, an effect/risk preview, per-account eligibility, a voter matrix that distinguishes "not voted" from "ineligible", off-chain references (explicit URI plus links detected in summaries), raw payload JSON, and wallet-backed yes / no / expire actions. Signing is blocked on a wallet/network chain-id mismatch. A confirmed vote that runs out of chi offers an explicit "Vote again" action: it checks current eligibility, simulates the same choice again, and requests a new wallet approval with estimated chi plus the 2-chi margin. The failed transaction fee remains charged; uncertain confirmations and other failures are not retried automatically. |
+| New proposal | Typed wizard for protocol contract-call, protocol state-patch, and all validator-governance vote types, with local validation, immutable recovery-vote enforcement, state-patch activation-height checks, an exact-call preview, and a `/simulate` preflight before signing through the injected wallet. |
 | Validators | Displays active, candidate, and exited/removed validators from the complete registry, with operational attention counts and detail covering lifecycle timestamps, selection eligibility, power, bonds/delegation, pending unbonds, commission/rewards, jail/unjail, slash totals, and last evidence. |
 | State patches | Lists scheduled patches returned by `governance.get_patch` with a detail panel, and verifies pasted bundle JSON against the canonical bundle hash — including a direct match check against a selected patch's on-chain `bundle_hash`. |
-| Network settings | Shows governance parameters, validator-set policy (`validators.get_policy_config`), registration fee, and allowed vote types. |
+| Rules | Shows governance thresholds and delays, validator-set policy (`validators.get_policy_config`), registration fee, and allowed vote types, and marks the immutable recovery votes. |
 | Simulation | Exposes a backend `/simulate` endpoint for read-only preflight calls through the configured Xian node. |
 
 Pending unbonds with no `next_unbond_unlock_at` remain visible as **Awaiting
@@ -133,7 +135,7 @@ unlock time and never derives one from creation time or the local clock. A dated
 next unlock applies to the earliest dated record; check each record's own time
 before claiming.
 
-In **Validator Governance**, **Update policy** can set the limit on new voting
+In **New proposal**, the **Validator governance** vote type **Update policy** can set the limit on new voting
 power. The policy view marks downtime settings as inactive on Malachite and
 the proposal form omits them. A rejected preflight shows the chain's error
 before the operator decides whether to submit.
@@ -179,12 +181,19 @@ multi-network environment parsing is not implemented yet.
     and simulation normalization.
   - `rpc.ts` — `@xian-tech/client` wrapper plus ABCI query helpers.
 - `src/client/` — React operations console:
-  - `App.tsx` — dashboard, proposal list/detail, validators, state patches,
-    proposal creation, and wallet-backed actions.
+  - `App.tsx`, `Shell.tsx`, `router.ts` — app shell, navigation, and page
+    addresses.
+  - `views/` — one file per page: overview, proposals, validators, patches,
+    and rules.
+  - `CreateProposal.tsx`, `ProposalFields.tsx`, `proposalDraft.ts` — proposal
+    form, its inputs, and the pure step from a draft to the exact call.
+  - `console.tsx` — current network, wallet, and shared queries.
   - `api.ts` — typed frontend API client.
   - `wallet.ts` — injected-wallet discovery, account / chain tracking, voting
     calls, and vote eligibility helpers.
-  - `styles.css`, `main.tsx` — app styling and Vite entrypoint.
+  - `styles/`, `main.tsx` — design tokens, component and motion styles, and
+    the Vite entrypoint.
+- `public/` — favicon and self-hosted fonts with their licenses.
 - `src/shared/` — code shared across client and server:
   - `types.ts` — normalized governance API types.
   - `format.ts` — value coercion, title generation, and display helpers.

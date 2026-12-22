@@ -12,8 +12,9 @@ sides use.
   normalization of `governance` / `validators` reads, `rpc.ts` node access
   through `@xian-tech/client`, `config.ts` environment loading, `main.ts`
   entrypoint.
-- `client/` — React console: `App.tsx` views, `CreateProposal.tsx` typed
-  proposal wizard, `api.ts` API client, `wallet.ts` injected-wallet
+- `client/` — React console: `App.tsx` shell and `router.ts` addresses,
+  `views/` pages, `CreateProposal.tsx` typed proposal form over the pure
+  `proposalDraft.ts`, `styles/` design tokens and motion, `api.ts` API client, `wallet.ts` injected-wallet
   integration, `validatorVote.ts` vote submission helpers.
 - `shared/` — types and helpers used by both sides: `types.ts` normalized
   proposal / validator / patch models, `statePatchHash.ts` canonical bundle
@@ -30,4 +31,4 @@ sides use.
 ## Next
 
 - Start with `server/app.ts` for the API surface or `client/App.tsx` for the
-  console views.
+  console pages.

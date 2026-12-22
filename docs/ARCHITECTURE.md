@@ -15,8 +15,17 @@ actions through the injected Xian browser wallet provider.
 - `src/server/governanceService.ts`: normalized governance read model for
   proposals, complete validator lifecycle/stake/slash state, votes, state
   patches, policy, history, and simulation.
-- `src/client/App.tsx`: React operations console, proposal workflows,
-  validator views, state-patch verification, and wallet-backed actions.
+- `src/client/App.tsx`: application shell that maps the current address to a
+  page in `src/client/views/`.
+- `src/client/router.ts`: page addresses on the browser history, so proposals,
+  validators, and patches can be linked. The server returns `index.html` for
+  every non-API path.
+- `src/client/console.tsx`: the selected network, the wallet session, and the
+  queries that several pages share.
+- `src/client/proposalDraft.ts`: pure conversion from the proposal form to the
+  exact call that is previewed, simulated, and signed.
+- `src/client/styles/`: design tokens (`base.css`), component and page styles,
+  and all animations (`motion.css`), which reduced-motion settings switch off.
 - `src/client/wallet.ts`: injected wallet discovery, request submission, and
   structured transaction failure receipts.
 - `src/client/ProposalVoteActions.tsx`: vote controls scoped to the current
