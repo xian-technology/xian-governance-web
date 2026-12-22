@@ -62,6 +62,13 @@ describe("titleFromPayload", () => {
     ]);
   });
 
+  it("shows a policy update of three fields completely and names an undecodable payout", () => {
+    expect(titleFromPayload("validator_vote", "update_policy", { a: 1, b: 2, c: 3 })).toBe("Update policy (a=1, b=2, c=3)");
+    expect(titleFromPayload("validator_vote", "update_policy", { a: 1, b: 2, c: 3, d: 4 }))
+      .toBe("Update policy (a=1, b=2, c=3, 1 more)");
+    expect(titleFromPayload("validator_vote", "dao_payout", null)).toBe("DAO payout");
+  });
+
   it("says when a policy update changes more than the title shows", () => {
     const title = titleFromPayload("validator_vote", "update_policy", {
       max_validators: 12, power_mode: "equal", min_self_bond: 5, slash_destination: "abc", duplicate_vote_jail: false
