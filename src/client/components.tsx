@@ -1,36 +1,98 @@
+import { ArrowUpRight, Check, Copy } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
-import { extractUrls, percent } from "../shared/format";
+import { extractUrls } from "../shared/format";
 
-export function StatusBadge({ status }: { status: string }) {
-  return <span className={`status ${status}`}>{status}</span>;
+export type Tone = "open" | "good" | "bad" | "quiet";
+
+const STATUS_TONES: Record<string, Tone> = {
+  pending: "open",
+  leaving: "open",
+  approved: "good",
+  executed: "good",
+  scheduled: "good",
+  applied: "good",
+  active: "good",
+  refused: "bad",
+  jailed: "bad"
+};
+
+export function Status({ status, children }: { status: string; children: ReactNode }) {
+  return <span className={`status ${STATUS_TONES[status] ?? "quiet"}`}>{children}</span>;
 }
 
-export function Metric({
-  label,
-  value,
-  hint
+export function PageHeader({
+  title,
+  children,
+  action
 }: {
-  label: string;
-  value: ReactNode;
-  hint?: ReactNode;
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
-    <div className="metric">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      {hint ? <small className="metric-hint">{hint}</small> : null}
+    <header className="page-header">
+      <div>
+        <h1>{title}</h1>
+        {children ? <p>{children}</p> : null}
+      </div>
+      {action}
+    </header>
+  );
+}
+
+export function Section({
+  title,
+  aside,
+  children
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="section">
+      <div className="section-title">
+        <h2>{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** `columns` packs many short facts; `wide` leaves room for hashes and addresses. */
+export function Facts({ children, layout }: { children: ReactNode; layout?: "columns" | "wide" }) {
+  return <dl className={layout ? `facts ${layout}` : "facts"}>{children}</dl>;
+}
+
+export function Fact({ label, children, copy }: { label: string; children: ReactNode; copy?: string | null }) {
+  return (
+    <div className="fact">
+      <dt>{label}</dt>
+      <dd>
+        {children}
+        {copy ? <CopyButton value={copy} label={`Copy ${label.toLowerCase()}`} iconOnly /> : null}
+      </dd>
     </div>
   );
 }
 
-export function ProgressBar({ value, max }: { value: number | string; max: number | string }) {
-  const width = percent(value, max);
+/** Placeholder lines while a list loads, announced once to screen readers. */
+export function Loading({ label, rows = 3 }: { label: string; rows?: number }) {
   return (
-    <div className="progress" aria-label={`${Math.round(width)} percent`}>
-      <div style={{ width: `${width}%` }} />
+    <div className="loading" role="status">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, row) => (
+        <span key={row} className="skeleton" />
+      ))}
     </div>
   );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="empty">{children}</p>;
 }
 
 export function ReferenceLinks({
@@ -56,22 +118,43 @@ export function ReferenceLinks({
       {[...urls].map((url) => (
         <a key={url} className="reference-link" href={url} target="_blank" rel="noreferrer">
           Open reference: {hostOf(url)}
+          <ArrowUpRight size={14} />
         </a>
       ))}
     </div>
   );
 }
 
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+const COPIED_MS = 1600;
+
+export function CopyButton({
+  value,
+  label = "Copy",
+  iconOnly = false
+}: {
+  value: string;
+  label?: string;
+  iconOnly?: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const text = copied ? "Copied" : label;
   return (
     <button
       type="button"
-      className="ghost small"
+      className={iconOnly ? "icon-button" : "button quiet small"}
+      aria-label={text}
+      title={text}
       onClick={() => {
-        void navigator.clipboard?.writeText(value);
+        void navigator.clipboard?.writeText(value).then(() => setCopied(true));
       }}
     >
-      {label}
+      {copied ? <Check size={14} className="pop" /> : <Copy size={14} />}
+      {iconOnly ? null : text}
     </button>
   );
 }

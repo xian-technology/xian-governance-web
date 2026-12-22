@@ -35,7 +35,7 @@ function setup(firstResult: unknown = exhausted) {
 }
 
 async function failVote(support = true) {
-  fireEvent.click(screen.getByRole("button", { name: support ? "Yes" : "No" }));
+  fireEvent.click(screen.getByRole("button", { name: support ? "Vote yes" : "Vote no" }));
   return screen.findByRole("button", { name: /vote again/i });
 }
 
@@ -77,7 +77,7 @@ describe("governance vote retry", () => {
     { submitted: true, admission: "accepted", finalized: true, receipt: { success: false, message: "Proposal expired" } }
   ])("does not offer replay for uncertain, rejected or other failed outcomes: %j", async (result) => {
     const { sendCall } = setup(result);
-    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vote yes" }));
     await screen.findByRole("alert");
     expect(screen.queryByRole("button", { name: /vote again/i })).not.toBeInTheDocument();
     expect(sendCall).toHaveBeenCalledOnce();
@@ -110,7 +110,7 @@ describe("governance vote retry", () => {
     await failVote();
     rerenderActions({ session: { ...props.session, account: null, wallet: null } });
     expect(screen.queryByRole("button", { name: /vote again/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yes" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Vote yes" })).not.toBeInTheDocument();
   });
 
   it("does not sign after disconnecting while a retry estimate is in flight", async () => {
@@ -129,7 +129,7 @@ describe("governance vote retry", () => {
   it("refuses signing on a wallet/console chain mismatch", async () => {
     const { sendCall, props, rerenderActions } = setup();
     rerenderActions({ session: { ...props.session, chainId: "other-chain" } });
-    fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Vote yes" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/switch the wallet network/i);
     expect(sendCall).not.toHaveBeenCalled();
   });

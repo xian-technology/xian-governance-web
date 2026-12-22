@@ -1,0 +1,130 @@
+.masthead {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 64px;
+  padding-inline: max(var(--gutter), calc((100vw - var(--page)) / 2));
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  view-transition-name: masthead;
+}
+
+main {
+  max-width: calc(var(--page) + 2 * var(--gutter));
+  min-height: calc(100vh - 64px);
+  margin-inline: auto;
+  padding: 40px var(--gutter) 96px;
+}
+
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; white-space: nowrap; }
+.brand span { font-weight: 750; font-stretch: 108%; letter-spacing: -0.02em; }
+.brand img { display: block; border-radius: 7px; }
+
+.nav { display: flex; align-self: stretch; gap: 20px; }
+.nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 550;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.nav svg { display: none; }
+.nav a:hover, .nav a[aria-current] { color: var(--ink); }
+/* One underline that slides to the page being opened. */
+.nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--ink);
+  view-transition-name: nav-current;
+}
+
+.badge {
+  min-width: 18px;
+  padding-inline: 5px;
+  border-radius: 9px;
+  background: var(--seal);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.masthead-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+
+.network { display: flex; align-items: center; gap: 8px; margin-right: 6px; font-size: 13px; white-space: nowrap; }
+.network strong { font-weight: 600; }
+.network select { width: auto; height: 32px; font-size: 13px; }
+.network-height { color: var(--muted); }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--jade); }
+.pulse.off { background: var(--muted); }
+
+.wallet { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--jade); flex: none; }
+
+/* The masthead offers this wherever it has room. */
+.button.page-new, .tab-bar { display: none; }
+
+.toasts { position: fixed; z-index: 20; right: 20px; bottom: 20px; display: grid; gap: 10px; width: min(360px, calc(100vw - 40px)); }
+.toast {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 14px 18px;
+  border-radius: var(--card);
+  background: var(--ink);
+  color: var(--paper);
+}
+.toast p { font-size: 13px; opacity: 0.75; overflow-wrap: anywhere; }
+.toast .icon-button { color: inherit; }
+
+@media (max-width: 1080px) {
+  .network-height { display: none; }
+  .masthead { gap: 20px; }
+  .nav { gap: 16px; }
+}
+
+@media (max-width: 900px) {
+  .masthead { height: 56px; }
+  .nav, .button.new-proposal { display: none; }
+  .button.page-new { display: inline-flex; }
+  .brand span { display: none; }
+  main { padding-top: 28px; padding-bottom: 120px; }
+
+  .tab-bar {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+    view-transition-name: tab-bar;
+  }
+  .tab-bar a {
+    position: relative;
+    display: grid;
+    flex: 1;
+    justify-items: center;
+    gap: 3px;
+    padding: 9px 2px 8px;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 550;
+    text-decoration: none;
+  }
+  .tab-bar svg { width: 21px; height: 21px; }
+  .tab-bar a[aria-current] { color: var(--ink); font-weight: 700; }
+  .tab-bar .badge { position: absolute; top: 4px; left: calc(50% + 6px); }
+  .toasts { bottom: 84px; }
+  /* Focused fields must not end up under the fixed bars. */
+  html { scroll-padding: 72px 0 calc(84px + env(safe-area-inset-bottom)); }
+}

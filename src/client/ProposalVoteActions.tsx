@@ -48,24 +48,49 @@ function useVoteSubmission({ proposal, networkId, networkChainId, contracts, ses
 
 function VoteActions(props: Props) {
   const mutation = useVoteSubmission(props);
-  const disabled = !canVote(props.proposal, props.session.account) || mutation.isPending;
-  const retry = isConfirmedOutOfChi(mutation.error) && !disabled && mutation.variables;
+  const { proposal, session } = props;
+  const votable = canVote(proposal, session.account);
+  const retry = isConfirmedOutOfChi(mutation.error) && votable && mutation.variables;
+  const cast = castVote(proposal, session.account) ?? (mutation.isSuccess ? side(mutation.variables.support) : null);
+  if (cast) return <VoteStamp vote={cast} fresh={mutation.isSuccess} />;
   return <div className="vote-actions">
-    <div className="action-row">
-      <button type="button" disabled={disabled} className="success" onClick={() => mutation.mutate({ support: true })}>
-        <Check size={16} /> Yes
-      </button>
-      <button type="button" disabled={disabled} className="danger" onClick={() => mutation.mutate({ support: false })}>
-        <X size={16} /> No
-      </button>
-    </div>
+    {votable ? <VoteButtons disabled={mutation.isPending} onVote={(support) => mutation.mutate({ support })} /> : null}
+    {mutation.isPending ? <p className="waiting-line" role="status">Approve the vote in your wallet, then wait for its block.</p> : null}
     {mutation.error ? <div role="alert" className="notice error">{mutation.error.message}</div> : null}
-    {retry ? <div className="notice warning">
-      <p>The failed vote was not recorded. Its transaction fee was charged.
-        Vote again checks eligibility, re-estimates chi, and asks for a new wallet approval.</p>
-      <button type="button" className="primary" onClick={() => mutation.mutate({ support: retry.support, retry: true })}>
-        Vote again ({retry.support ? "Yes" : "No"})
-      </button>
-    </div> : null}
+    {retry ? <RetryOffer support={retry.support} onRetry={() => mutation.mutate({ support: retry.support, retry: true })} /> : null}
+  </div>;
+}
+
+function RetryOffer({ support, onRetry }: { support: boolean; onRetry: () => void }) {
+  return <div className="notice">
+    <p>The failed vote was not recorded. Its transaction fee was charged.
+      Vote again checks eligibility, re-estimates chi, and asks for a new wallet approval.</p>
+    <button type="button" className="button primary" onClick={onRetry}>
+      Vote again ({support ? "Yes" : "No"})
+    </button>
+  </div>;
+}
+
+function VoteButtons({ disabled, onVote }: { disabled: boolean; onVote: (support: boolean) => void }) {
+  return <div className="vote-buttons">
+    <button type="button" disabled={disabled} className="button vote-yes" onClick={() => onVote(true)}>
+      <Check size={18} /> Vote yes
+    </button>
+    <button type="button" disabled={disabled} className="button vote-no" onClick={() => onVote(false)}>
+      <X size={18} /> Vote no
+    </button>
+  </div>;
+}
+
+const side = (support: boolean) => support ? "yes" : "no";
+
+function castVote({ viewer }: ProposalDetail, account: string | null) {
+  return viewer && viewer.account === account ? viewer.vote : null;
+}
+
+/** The recorded vote as a seal; it is pressed onto the ballot only when just cast. */
+function VoteStamp({ vote, fresh }: { vote: "yes" | "no"; fresh: boolean }) {
+  return <div className={`stamp ${vote}${fresh ? " fresh" : ""}`} role="status">
+    <span>Voted</span><strong>{vote}</strong>
   </div>;
 }

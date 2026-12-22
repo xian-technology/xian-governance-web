@@ -1,11 +1,23 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../src/client/App";
 import { RECOVERY_VOTE_TYPES } from "../src/client/validatorVote";
+import { computeStatePatchBundleHash, parseStatePatchBundle } from "../src/shared/statePatchHash";
 
-function renderApp() {
+function openView(name: string) {
+  const navigation = screen.getByRole("navigation", { name: "Main" });
+  fireEvent.click(within(navigation).getByRole("link", { name }));
+}
+
+function newProposal(kind: RegExp = /Validator governance/) {
+  renderApp("/new");
+  fireEvent.click(screen.getByRole("radio", { name: kind }));
+}
+
+function renderApp(path = "/") {
+  window.history.replaceState(null, "", path);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchInterval: false } }
   });
@@ -18,8 +30,7 @@ function renderApp() {
 
 describe("App", () => {
   it("offers every proposal status as a filter", async () => {
-    renderApp();
-    fireEvent.click((await screen.findAllByRole("button", { name: /proposals/i }))[0]);
+    renderApp("/proposals");
     const all = await screen.findByRole("option", { name: "All statuses" });
     const options = [...(all.parentElement as HTMLSelectElement).options].map((o) => o.value);
     expect(options).toEqual(["all", "pending", "approved", "executed", "scheduled", "applied",
@@ -200,7 +211,7 @@ describe("App", () => {
         }
         if (url === "/api/networks/local/policy") {
           return json({
-            membership: { selection_mode: "manual", downtime_jail_blocks: 500, downtime_slash_bps: 0 },
+            membership: { selection_mode: "manual", manual_override_enabled: true, min_self_bond: 100000, tiers: { a: 1 }, unset: null, downtime_jail_blocks: 500, downtime_slash_bps: 0 },
             governance: {},
             registrationFee: 1000,
             voteTypes: [...RECOVERY_VOTE_TYPES, "topic_vote"],
@@ -219,21 +230,266 @@ describe("App", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders dashboard metrics and proposals", async () => {
+  it("opens on what can be voted on, the network, and recent activity", async () => {
     renderApp();
 
-    await waitFor(() => {
-      expect(screen.getByText("100")).toBeInTheDocument();
-    });
-    expect(screen.getByText("Active Validators")).toBeInTheDocument();
-    expect(screen.getAllByText("topic vote").length).toBeGreaterThan(0);
-    expect(await screen.findByText("Vote cast #1")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByText("topic vote")[0]);
+    expect(await screen.findByRole("heading", { name: "1 proposal is open for voting" })).toBeInTheDocument();
+    expect(await screen.findByText("Latest block")).toBeInTheDocument();
+    expect(screen.getByText("Active validators").parentElement).toHaveTextContent("2");
+    expect(await screen.findByRole("link", { name: "Vote cast #1" })).toHaveAttribute("href", "/proposals/validator/1");
+
+    fireEvent.click(screen.getByRole("link", { name: "topic vote" }));
     expect(await screen.findByRole("link", { name: /open reference/i })).toHaveAttribute(
       "href",
       "https://github.com/xian-network/governance/discussions/1",
     );
-    expect(screen.getByText("Timeline")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/proposals/validator/1");
+    expect(screen.getByRole("heading", { name: "Timeline" })).toBeInTheDocument();
+  });
+
+  it("opens a shared proposal link on its standing, contents and votes", async () => {
+    renderApp("/proposals/validator/1");
+
+    const ballot = await screen.findByRole("complementary", { name: "Ballot" });
+    expect(ballot).toHaveTextContent("10 of 20 needed");
+    expect(within(ballot).getByRole("img", { name: "10 yes and 0 no of 20 voting weight, 20 needed" })).toBeInTheDocument();
+    expect(within(ballot).getByRole("button", { name: "Connect wallet to vote" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "topic vote" })).toBeInTheDocument();
+    expect(screen.getByText("Topic").parentElement).toHaveTextContent("topic vote");
+    expect(document.title).toBe("Proposal #1 | Xian Governance");
+  });
+
+  it("tells who did what and in which block", async () => {
+    renderApp("/proposals/validator/1");
+    const event = (await screen.findByText("Vote cast #1")).closest("li");
+    expect(event).toHaveTextContent("abc");
+    expect(event).toHaveTextContent("Block 101");
+  });
+
+  it.each([
+    [false, "This node keeps no event history."],
+    [true, "No events are recorded for this proposal yet."]
+  ])("explains an empty timeline (history available: %s)", async (historyAvailable, message) => {
+    changeResponse("/proposals/validator/1", (proposal) => ({ ...proposal, historyAvailable, timeline: [] }));
+    renderApp("/proposals/validator/1");
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it("explains why a validator is jailed", async () => {
+    changeResponse("/validators", (registry) => ({
+      ...registry, active: [{ ...registry.active[0], jailed: true, jailReason: "double signing" }]
+    }));
+    renderApp("/validators/node-active");
+    expect((await screen.findByText("Jail reason")).parentElement).toHaveTextContent("double signing");
+    expect(screen.getByText("Last evidence").parentElement).toHaveTextContent("—");
+  });
+
+  it("explains a validator link that leads nowhere", async () => {
+    renderApp("/validators/unknown");
+    expect(await screen.findByText("No validator is registered for this account.")).toBeInTheDocument();
+  });
+
+  it("reports a validator page that the node did not answer", async () => {
+    changeResponse("/validators", () => ({}), 502);
+    renderApp("/validators/node-active");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Validator list unavailable.");
+  });
+
+  it("offers the argument JSON of a vote type without fixed fields", () => {
+    const submit = openTemplate(/Validator governance/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Vote type" }), { target: { value: "chi_cost_change" } });
+    expect(screen.getByRole("textbox", { name: "Argument JSON" })).toHaveValue("500");
+    fill("Argument JSON", "750");
+    expect(submit).toBeEnabled();
+    expect(previewedCall()).toEqual({
+      contract: "validators", function: "propose_vote", kwargs: { type_of_vote: "chi_cost_change", arg: 750 }
+    });
+  });
+
+  it("explains a proposal link that leads nowhere", async () => {
+    renderApp("/proposals/protocol/99");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Protocol proposal #99 could not be loaded");
+  });
+
+  it("keeps the list filters when returning from a proposal", async () => {
+    renderApp("/proposals");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "topic" } });
+    fireEvent.click(await screen.findByRole("link", { name: "topic vote" }));
+    await screen.findByRole("complementary", { name: "Ballot" });
+
+    fireEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "Proposals" }));
+    expect(screen.getByRole("searchbox")).toHaveValue("topic");
+
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing like it" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("link", { name: "topic vote" })).toBeInTheDocument();
+  });
+
+  it("leaves modified clicks to the browser", async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole("link", { name: "topic vote" }), { metaKey: true });
+    expect(window.location.pathname).toBe("/");
+  });
+
+  it("filters validators by what needs attention", async () => {
+    renderApp("/validators");
+    fireEvent.click(await screen.findByRole("button", { name: "Slash history 1" }));
+    expect(screen.getByText("retired-validator")).toBeInTheDocument();
+    expect(screen.queryByText("active-validator")).not.toBeInTheDocument();
+    expect(screen.getByText("No active validators match this filter.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Slash history 1" }));
+    expect(screen.getByText("active-validator")).toBeInTheDocument();
+  });
+
+  describe("state patches", () => {
+    const BUNDLE = '{"version":1,"patch_id":"fix","activation_height":150,"changes":[{"key":"con_a.b","value":1}]}';
+    const BUNDLE_HASH = computeStatePatchBundleHash(parseStatePatchBundle(BUNDLE));
+
+    beforeEach(() => {
+      changeResponse("/state-patches", () => ({
+        patches: [
+          { patchId: "fix", proposalId: 7, status: "approved", summary: "Fix balances", bundleHash: BUNDLE_HASH, activationHeight: 150 },
+          { patchId: "later", proposalId: 8, status: "approved", activationHeight: 400 },
+          { patchId: "done", proposalId: 2, status: "applied", activationHeight: 50, appliedBlockHeight: 50,
+            appliedAtNanos: "1760000000000000000", appliedBlockHash: "beef", executionHash: "cafe" }
+        ]
+      }));
+    });
+
+    it("counts down to the next scheduled patch", async () => {
+      renderApp();
+      expect(await screen.findByText("next in 50 blocks")).toBeInTheDocument();
+    });
+
+    it("lists patches with the blocks left until activation", async () => {
+      renderApp("/patches");
+      const row = (await screen.findByRole("link", { name: "Fix balances" })).closest("tr");
+      expect(row).toHaveTextContent("Approved");
+      await waitFor(() => expect(row).toHaveTextContent("Block 150 in 50 blocks"));
+      expect(screen.getByRole("link", { name: "done" }).closest("tr")).toHaveTextContent(/Block 50$/);
+    });
+
+    it("compares a pasted bundle with the approved one", async () => {
+      renderApp("/patches/fix");
+      expect(await screen.findByRole("link", { name: "Protocol proposal #7" })).toHaveAttribute("href", "/proposals/protocol/7");
+      const paste = (value: string) =>
+        fireEvent.change(screen.getByRole("textbox", { name: "State patch bundle JSON" }), { target: { value } });
+      paste(BUNDLE);
+      expect(screen.getByText("This is the approved bundle.")).toBeInTheDocument();
+      paste(BUNDLE.replace('"value":1', '"value":2'));
+      expect(screen.getByText("This is not the approved bundle.")).toBeInTheDocument();
+      paste("{");
+      expect(screen.queryByText(/approved bundle\./)).not.toBeInTheDocument();
+      paste("");
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("computes a hash without a patch to compare against", async () => {
+      renderApp("/patches");
+      fireEvent.change(screen.getByRole("textbox", { name: "State patch bundle JSON" }), { target: { value: BUNDLE } });
+      expect(screen.getByText(BUNDLE_HASH)).toBeInTheDocument();
+    });
+
+    it("shows how an applied patch was executed", async () => {
+      renderApp("/patches/done");
+      expect(await screen.findByText("Execution hash")).toBeInTheDocument();
+      expect(screen.getByText("Applied in block").parentElement).toHaveTextContent("50");
+      expect(screen.getByText("Applied block hash").parentElement).toHaveTextContent("beef");
+    });
+
+    it("says so when no patch has the id", async () => {
+      renderApp("/patches/missing");
+      expect(await screen.findByText("No state patch has this id.")).toBeInTheDocument();
+    });
+  });
+
+  it.each([
+    ["/patches", "/state-patches", "State patches could not be loaded"],
+    ["/patches/fix", "/state-patches", "State patches could not be loaded"],
+    ["/rules", "/policy", "The rules could not be loaded"],
+    ["/proposals", "/proposals", "Proposals could not be loaded"]
+  ])("reports on %s that the node did not answer", async (path, resource, message) => {
+    changeResponse(resource, () => ({}), 502);
+    renderApp(path);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  describe("with a validator's wallet", () => {
+    let recorded: "yes" | "no" | null;
+    const sent = vi.fn();
+
+    beforeEach(() => {
+      recorded = null;
+      sent.mockClear();
+      const original = vi.mocked(fetch).getMockImplementation()!;
+      const viewer = () => ({
+        account: "node-active", eligible: recorded === null, hasVoted: recorded !== null,
+        vote: recorded, weight: 10, isProposer: false
+      });
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const [path, query] = String(input).split("?");
+        const response = await original(path!, init);
+        if (!query) return response;
+        const body = await response.json();
+        return json(body.proposals
+          ? { proposals: body.proposals.map((proposal: object) => ({ ...proposal, viewer: viewer() })) }
+          : { ...body, viewer: viewer() });
+      });
+      const provider = {
+        on() {}, removeListener() {},
+        async request({ method, params }: { method: string; params?: { intent: { kwargs: Record<string, unknown> } }[] }) {
+          if (method === "xian_getWalletInfo") {
+            return { accounts: ["node-active"], selectedAccount: "node-active", chainId: "test-chain",
+              capabilities: { expectedSender: true } };
+          }
+          if (method !== "xian_sendCall") return ["node-active"];
+          const { intent } = params![0]!;
+          sent(intent);
+          if (intent.kwargs.vote) recorded = intent.kwargs.vote as "yes" | "no";
+          return { submitted: true, admission: "accepted", finalized: true, txHash: "f00d", receipt: { success: true } };
+        }
+      };
+      vi.stubGlobal("xianProviders", [{ metadata: { id: "test", name: "Test" }, provider }]);
+    });
+
+    it("leads from the queue to a recorded vote", async () => {
+      renderApp();
+      expect(await screen.findByRole("heading", { name: "1 proposal needs your vote" })).toBeInTheDocument();
+      expect(await screen.findByText("You vote as active-validator with 10 of 20 voting weight.")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("link", { name: "topic vote" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Vote no" }));
+
+      expect(await screen.findByText(/You voted/)).toHaveTextContent("You voted no (weight 10).");
+      expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        contract: "validators", function: "vote", kwargs: { proposal_id: 1, vote: "no" }
+      }));
+      expect(screen.queryByRole("button", { name: /^Vote/ })).not.toBeInTheDocument();
+      openView("Overview");
+      expect(await screen.findByRole("heading", { name: "Nothing is waiting for your vote" })).toBeInTheDocument();
+    });
+
+    it("closes a vote that ended without a decision", async () => {
+      changeResponse("/proposals/validator/1", (proposal) => ({ ...proposal, expiresAt: "2026-01-02T00:00:00Z" }));
+      renderApp("/proposals/validator/1");
+      await screen.findByRole("button", { name: "active-validator" });
+      fireEvent.click(await screen.findByRole("button", { name: "Mark expired" }));
+      expect(await screen.findByText("Marked as expired")).toBeInTheDocument();
+      expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        contract: "validators", function: "expire_vote", kwargs: { proposal_id: 1 }
+      }));
+    });
+
+    it("confirms a submitted proposal on the proposal list", async () => {
+      newProposal();
+      fireEvent.change(screen.getByRole("textbox", { name: /topic/i }), { target: { value: "new idea" } });
+      await screen.findByRole("button", { name: "active-validator" });
+      fireEvent.click(screen.getByRole("button", { name: "Submit with wallet" }));
+
+      expect(await screen.findByText("Proposal submitted")).toBeInTheDocument();
+      expect(screen.getByText("Transaction f00d")).toBeInTheDocument();
+      expect(window.location.pathname).toBe("/proposals");
+    });
   });
 
   it("shows a single network without offering a choice", async () => {
@@ -267,12 +523,12 @@ describe("App", () => {
         : original(input, init));
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Validators" }));
+    openView("Validators");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Validator list unavailable");
     expect(screen.getByRole("alert")).toHaveTextContent("The node could not provide a complete registry");
-    expect(screen.queryByText("No validators found.")).not.toBeInTheDocument();
-    expect(screen.queryByText("Operational Attention")).not.toBeInTheDocument();
+    expect(screen.queryByText("No active validators.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Show only" })).not.toBeInTheDocument();
   });
 
   it("renders a legitimate empty registry without an unavailable notice", async () => {
@@ -283,9 +539,11 @@ describe("App", () => {
         : original(input, init));
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Validators" }));
+    openView("Validators");
 
-    expect(await screen.findAllByText("No validators found.")).toHaveLength(3);
+    expect(await screen.findByText("No active validators.")).toBeInTheDocument();
+    expect(screen.getByText("No candidates.")).toBeInTheDocument();
+    expect(screen.getByText("No exited validators.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -302,7 +560,7 @@ describe("App", () => {
     });
     render(<QueryClientProvider client={queryClient}><App /></QueryClientProvider>);
 
-    fireEvent.click(screen.getByRole("button", { name: "Validators" }));
+    openView("Validators");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Showing previously loaded records");
     expect(screen.getByText("cached-validator")).toBeInTheDocument();
@@ -311,14 +569,14 @@ describe("App", () => {
   it("shows actionable validator lifecycle, evidence, and unbond state", async () => {
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Validators" }));
-    expect(await screen.findByText("Exited / Removed")).toBeInTheDocument();
+    openView("Validators");
+    expect(await screen.findByRole("heading", { name: "Exited" })).toBeInTheDocument();
     expect(await screen.findByText("retired-validator")).toBeInTheDocument();
-    expect(screen.getByText("rebalance eligible")).toBeInTheDocument();
+    expect(screen.getByText("Eligible at rebalance")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("retired-validator"));
-    expect(await screen.findByText("Operator next step:")).toBeInTheDocument();
-    expect(screen.getByText("Pending Unbond Total")).toBeInTheDocument();
+    expect(await screen.findByText("Operator next step")).toBeInTheDocument();
+    expect(screen.getByText("Pending unbond total")).toBeInTheDocument();
     expect(screen.getByText(/DUPLICATE_VOTE \/ evidence-77/)).toBeInTheDocument();
     expect(screen.getByText("Evidence height")).toBeInTheDocument();
   });
@@ -334,7 +592,7 @@ describe("App", () => {
       return json(payload);
     }));
     renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Validators" }));
+    openView("Validators");
     fireEvent.click(await screen.findByText("retired-validator"));
     if (count > 0) {
       expect(screen.getByText("Awaiting time anchor")).toBeInTheDocument();
@@ -354,15 +612,13 @@ describe("App", () => {
       return originalFetch(input);
     }));
 
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    fireEvent.click(screen.getByRole("button", { name: /Validator Governance/ }));
+    newProposal();
     fireEvent.change(screen.getByRole("textbox", { name: /topic/i }), {
       target: { value: "test proposal" }
     });
     fireEvent.click(screen.getByRole("button", { name: "Simulate" }));
     expect(await screen.findByText("Only a validator may propose this vote.")).toBeInTheDocument();
-    expect(screen.queryByText("Simulation ok")).not.toBeInTheDocument();
+    expect(screen.queryByText("Simulation passed")).not.toBeInTheDocument();
   });
 
   it("only displays a successful simulation for the call that was simulated", async () => {
@@ -374,22 +630,18 @@ describe("App", () => {
       return originalFetch(input);
     }));
 
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    fireEvent.click(screen.getByRole("button", { name: /Validator Governance/ }));
+    newProposal();
     const topic = screen.getByRole("textbox", { name: /topic/i });
     fireEvent.change(topic, { target: { value: "first proposal" } });
     fireEvent.click(screen.getByRole("button", { name: "Simulate" }));
-    expect(await screen.findByText("Simulation ok")).toBeInTheDocument();
+    expect(await screen.findByText("Simulation passed")).toBeInTheDocument();
 
     fireEvent.change(topic, { target: { value: "different proposal" } });
-    expect(screen.queryByText("Simulation ok")).not.toBeInTheDocument();
+    expect(screen.queryByText("Simulation passed")).not.toBeInTheDocument();
   });
 
   it("cannot submit a prior hash after editing a source patch comment", () => {
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    fireEvent.click(screen.getByRole("button", { name: /Protocol State Patch/ }));
+    newProposal(/State patch/);
     const input = screen.getByRole("textbox", { name: /Compute hash from bundle JSON/ });
     const compute = screen.getByRole("button", { name: "Compute & use bundle hash" });
     const submit = screen.getByRole("button", { name: "Submit with wallet" });
@@ -418,9 +670,7 @@ describe("App", () => {
   });
 
   it("keeps a computed state patch hash tied to the bundle's id and exact activation height", async () => {
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    fireEvent.click(screen.getByRole("button", { name: /Protocol State Patch/ }));
+    newProposal(/State patch/);
     const patchId = screen.getByRole("textbox", { name: "Patch id" });
     const height = screen.getByRole("textbox", { name: "Activation height" });
     fireEvent.change(patchId, { target: { value: "previous-patch" } });
@@ -445,9 +695,7 @@ describe("App", () => {
   it.each([[false, 120, 121], [true, 105, 106]])(
     "requires a patch height based on the next block when emergency is %s",
     async (emergency, tooSoon, earliest) => {
-      renderApp();
-      fireEvent.click(screen.getByRole("button", { name: "Create" }));
-      fireEvent.click(screen.getByRole("button", { name: /Protocol State Patch/ }));
+      newProposal(/State patch/);
       await screen.findByText(/Earliest activation height/);
       if (emergency) fireEvent.click(screen.getByRole("checkbox", { name: "Emergency threshold" }));
       fireEvent.change(screen.getByRole("textbox", { name: "Patch id" }), { target: { value: "patch" } });
@@ -474,9 +722,7 @@ describe("App", () => {
   };
 
   function openTemplate(name: RegExp) {
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    fireEvent.click(screen.getByRole("button", { name }));
+    newProposal(name);
     return screen.getByRole("button", { name: "Submit with wallet" });
   }
 
@@ -491,7 +737,7 @@ describe("App", () => {
   it.each([[false, 150, 151], [true, 110, 111]])(
     "builds a protocol upgrade from the next block and upgrade delay when emergency is %s",
     async (emergency, tooSoon, earliest) => {
-      const submit = openTemplate(/Protocol Upgrade/);
+      const submit = openTemplate(/Protocol upgrade/);
       await screen.findByText(/Earliest activation height/);
       if (emergency) fireEvent.click(screen.getByRole("checkbox", { name: "Emergency threshold" }));
       fill("Protocol number", "2");
@@ -520,7 +766,7 @@ describe("App", () => {
   );
 
   it("builds a cancellation for a scheduled protocol", () => {
-    const submit = openTemplate(/Protocol Cancellation/);
+    const submit = openTemplate(/Upgrade cancellation/);
     expect(submit).toBeDisabled();
     fill("Protocol number", "3");
     fill("Summary", "Found a fault");
@@ -542,9 +788,7 @@ describe("App", () => {
       return originalFetch(input);
     }));
 
-    renderApp();
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
-    fireEvent.click(screen.getByRole("button", { name: /Validator Governance/ }));
+    newProposal();
     fireEvent.change(screen.getByRole("textbox", { name: /topic/i }), {
       target: { value: "test proposal" }
     });
@@ -554,21 +798,38 @@ describe("App", () => {
 
   it("marks inactive downtime parameters when displaying the on-chain policy", async () => {
     renderApp();
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    expect(await screen.findByText("downtime_jail_blocks (inactive)")).toBeInTheDocument();
-    expect(screen.getByText("downtime_slash_bps (inactive)").parentElement).toHaveTextContent("0");
-    expect(screen.getByText("selection_mode")).toBeInTheDocument();
+    openView("Rules");
+    expect(await screen.findByText("Downtime jail blocks (inactive)")).toBeInTheDocument();
+    expect(screen.getByText("Downtime slash bps (inactive)").parentElement).toHaveTextContent("0");
+    expect(screen.getByText("Selection mode").parentElement).toHaveTextContent("manual");
+    expect(screen.getByText("Manual override enabled").parentElement).toHaveTextContent("Yes");
+    expect(screen.getByText("Min self bond").parentElement).toHaveTextContent("100 000");
+    expect(screen.getByText("Tiers").parentElement).toHaveTextContent('{"a":1}');
+    expect(screen.getByText("Unset").parentElement).toHaveTextContent("—");
   });
 
   it("identifies immutable recovery vote types in network settings", async () => {
     renderApp();
 
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    openView("Rules");
     expect(await screen.findByText(/10 recovery vote types are immutable/i)).toBeInTheDocument();
-    expect(screen.getByText("change_types · immutable recovery")).toBeInTheDocument();
-    expect(screen.getByText("topic_vote")).toBeInTheDocument();
+    const locked = (name: string) =>
+      within(screen.getByText(name)).queryByLabelText("Immutable recovery type");
+    expect(locked("Change vote types")).toBeInTheDocument();
+    expect(locked("Topic vote")).not.toBeInTheDocument();
   });
 });
+
+/** Rewrite one response of the default network, or its status. */
+function changeResponse(resource: string, change: (body: any) => unknown, status = 200) {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const response = await original(input, init);
+    return String(input).split("?")[0] === `/api/networks/local${resource}`
+      ? json(change(await response.json()), status)
+      : response;
+  });
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
