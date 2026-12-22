@@ -135,7 +135,7 @@ function validatorVoteTitle(type: string, arg: unknown): string {
     case "chi_cost_change":
       return `Change chi cost to ${asScalar(arg)}`;
     case "dao_payout":
-      return "DAO payout";
+      return daoPayoutTitle(arg);
     case "change_types":
       return "Change validator vote types";
     case "update_policy":
@@ -153,10 +153,15 @@ function policySummary(arg: unknown): string {
   if (!isRecord(arg)) {
     return "";
   }
-  const parts = Object.keys(arg)
-    .slice(0, 3)
-    .map((key) => `${key}=${asScalar(arg[key])}`);
+  const keys = Object.keys(arg);
+  const parts = keys.slice(0, 3).map((key) => `${key}=${asScalar(arg[key])}`);
+  if (keys.length > 3) parts.push(`${keys.length - 3} more`);
   return parts.length ? ` (${parts.join(", ")})` : "";
+}
+
+function daoPayoutTitle(arg: unknown): string {
+  if (!isRecord(arg)) return "DAO payout";
+  return `DAO payout of ${asScalar(arg.amount)} ${asScalar(arg.contract_name)} to ${shortAddress(asString(arg.to))}`;
 }
 
 function argMember(arg: unknown): string | null {
@@ -178,7 +183,7 @@ function asScalar(value: unknown): string {
     return "";
   }
   if (typeof value === "object") {
-    return Array.isArray(value) ? `[${value.length}]` : "{…}";
+    return Array.isArray(value) ? `[${value.length}]` : String(amountValue(value) ?? "{…}");
   }
   return String(value);
 }

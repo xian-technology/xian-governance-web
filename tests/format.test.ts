@@ -45,6 +45,30 @@ describe("titleFromPayload", () => {
     expect(title).toContain("max_validators=12");
   });
 
+  it("names the values a voter approves when the chain returns typed numbers", () => {
+    const titles = [
+      titleFromPayload("validator_vote", "change_registration_fee", { __fixed__: "0.25" }),
+      titleFromPayload("validator_vote", "chi_cost_change", { __big_int__: "99999999999999999999" }),
+      titleFromPayload("validator_vote", "update_policy", { min_self_bond: { __fixed__: "1.5" } }),
+      titleFromPayload("validator_vote", "dao_payout", {
+        contract_name: "currency", amount: { __fixed__: "1000.5" }, to: "abcdef0123456789"
+      })
+    ];
+    expect(titles).toEqual([
+      "Change registration fee to 0.25",
+      "Change chi cost to 99999999999999999999",
+      "Update policy (min_self_bond=1.5)",
+      "DAO payout of 1000.5 currency to abcdef...456789"
+    ]);
+  });
+
+  it("says when a policy update changes more than the title shows", () => {
+    const title = titleFromPayload("validator_vote", "update_policy", {
+      max_validators: 12, power_mode: "equal", min_self_bond: 5, slash_destination: "abc", duplicate_vote_jail: false
+    });
+    expect(title).toBe("Update policy (max_validators=12, power_mode=equal, min_self_bond=5, 2 more)");
+  });
+
   it("renders a topic vote", () => {
     expect(
       titleFromPayload("validator_vote", "topic_vote", { topic: "Increase rewards" }),
