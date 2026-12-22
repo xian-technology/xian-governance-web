@@ -46,6 +46,8 @@ import { positiveAmount, shortAddress } from "../shared/format";
 import { unbondUnlockPresentation } from "./validatorUnbonds";
 import { DEFAULT_FILTERS, matchesFilters, type ProposalFilters } from "./proposalFilters";
 import { ViewerStatus } from "./ViewerStatus";
+import { proposalEffect } from "./proposalEffect";
+import { PROPOSAL_STATUSES } from "../shared/types";
 import {
   computeStatePatchBundleHash,
   parseStatePatchBundle
@@ -546,12 +548,11 @@ function ProposalFilterBar({
         </select>
         <select value={filters.status} onChange={(event) => update({ status: event.target.value as ProposalFilters["status"] })}>
           <option value="all">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="executed">Executed</option>
-          <option value="rejected">Rejected</option>
-          <option value="expired">Expired</option>
-          <option value="applied">Applied</option>
+          {PROPOSAL_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {status[0].toUpperCase() + status.slice(1)}
+            </option>
+          ))}
         </select>
         <select value={filters.type} onChange={(event) => update({ type: event.target.value })}>
           <option value="all">All types</option>
@@ -780,17 +781,7 @@ function ProposalDetailPanel({
 }
 
 function EffectPreview({ proposal }: { proposal: ProposalDetail }) {
-  let text: string;
-  if (proposal.kind === "state_patch") {
-    text = proposal.activationHeight
-      ? `Schedules a state patch at block ${proposal.activationHeight} once approved.`
-      : "Schedules a state patch once approved.";
-  } else if (proposal.kind === "contract_call") {
-    text = `Executes ${proposal.targetContract ?? "contract"}.${proposal.targetFunction ?? "call"} immediately on approval.`;
-  } else {
-    text = "Applies a validator-set / policy change on approval.";
-  }
-  return <div className={`effect-note${proposal.emergency ? " danger-note" : ""}`}>{text}</div>;
+  return <div className={`effect-note${proposal.emergency ? " danger-note" : ""}`}>{proposalEffect(proposal)}</div>;
 }
 
 function voteLabel(vote: VoteRecord): string {

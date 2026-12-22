@@ -18,6 +18,15 @@ describe("titleFromPayload", () => {
     ).toBe("State patch fix-balances");
   });
 
+  it("describes protocol upgrades and cancellations", () => {
+    expect(titleFromPayload("protocol_upgrade", "protocol_upgrade", { protocol: 2 })).toBe(
+      "Upgrade to protocol 2",
+    );
+    expect(titleFromPayload("protocol_cancel", "protocol_cancel", { protocol: 2 })).toBe(
+      "Cancel upgrade to protocol 2",
+    );
+  });
+
   it("describes a slash_member validator vote from its arg", () => {
     const title = titleFromPayload("validator_vote", "slash_member", {
       member: "abcdef0123456789",

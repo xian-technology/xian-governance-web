@@ -61,21 +61,28 @@ export function asString(value: unknown): string | null {
 }
 
 export function titleFromPayload(kind: string, type: string, payload: unknown): string {
-  if (kind === "state_patch" && isRecord(payload)) {
-    return `State patch ${String(payload.patch_id ?? "")}`.trim();
-  }
-  if (kind === "contract_call" && isRecord(payload)) {
-    return `${String(payload.target_contract ?? "contract")}.${String(
-      payload.target_function ?? "call",
-    )}`;
-  }
   if (kind === "validator_vote" || isValidatorVoteType(type)) {
     return validatorVoteTitle(type, payload);
   }
-  if (type) {
-    return type.replaceAll("_", " ");
+  return (
+    (isRecord(payload) && governanceTitle(kind, payload)) || (type || kind).replaceAll("_", " ")
+  );
+}
+
+/** Title of a `governance` proposal of a known kind. */
+function governanceTitle(kind: string, payload: Record<string, unknown>): string | null {
+  switch (kind) {
+    case "state_patch":
+      return `State patch ${asScalar(payload.patch_id)}`.trim();
+    case "contract_call":
+      return `${payload.target_contract ?? "contract"}.${payload.target_function ?? "call"}`;
+    case "protocol_upgrade":
+      return `Upgrade to protocol ${asScalar(payload.protocol)}`;
+    case "protocol_cancel":
+      return `Cancel upgrade to protocol ${asScalar(payload.protocol)}`;
+    default:
+      return null;
   }
-  return kind.replaceAll("_", " ");
 }
 
 const VALIDATOR_VOTE_TYPES = new Set([

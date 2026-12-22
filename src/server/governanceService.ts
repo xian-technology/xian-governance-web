@@ -11,6 +11,7 @@ import {
   timestampMicros,
   titleFromPayload
 } from "../shared/format.js";
+import { PROPOSAL_STATUSES } from "../shared/types.js";
 import type {
   GovernanceHistoryEvent,
   GovernanceHistoryResponse,
@@ -54,7 +55,8 @@ const PROTOCOL_EVENTS = [
   "ProposalVoted",
   "ProposalApproved",
   "ProposalExecuted",
-  "StatePatchScheduled"
+  "StatePatchScheduled",
+  "ProtocolChangeApproved"
 ] as const;
 
 const VALIDATOR_EVENTS = [
@@ -398,7 +400,9 @@ export class GovernanceService {
       uri: raw.uri,
       target_contract: raw.target_contract,
       target_function: raw.target_function,
-      kwargs: raw.kwargs
+      kwargs: raw.kwargs,
+      protocol: raw.protocol,
+      components: raw.components
     };
     const votes = includeVotes ? await this.protocolVoteRecords(networkId, proposalId) : [];
     const summary = normalizeProposal({
@@ -422,6 +426,7 @@ export class GovernanceService {
       emergency: raw.emergency === true,
       patchId: asString(raw.patch_id),
       activationHeight: exactInteger(raw.activation_height),
+      protocol: exactInteger(raw.protocol),
       targetContract: asString(raw.target_contract),
       targetFunction: asString(raw.target_function),
       payload
@@ -867,6 +872,7 @@ function normalizeProposal(input: {
   emergency?: boolean;
   patchId?: string | null;
   activationHeight?: number | string | null;
+  protocol?: number | string | null;
   targetContract?: string | null;
   targetFunction?: string | null;
   arg?: unknown;
@@ -896,6 +902,7 @@ function normalizeProposal(input: {
     emergency: input.emergency,
     patchId: input.patchId,
     activationHeight: input.activationHeight,
+    protocol: input.protocol,
     targetContract: input.targetContract,
     targetFunction: input.targetFunction,
     arg: input.arg
@@ -1099,18 +1106,7 @@ function toSummary(
 }
 
 function normalizeStatus(value: unknown): ProposalStatus {
-  const status = String(value ?? "unknown");
-  if (
-    status === "pending" ||
-    status === "approved" ||
-    status === "executed" ||
-    status === "rejected" ||
-    status === "expired" ||
-    status === "applied"
-  ) {
-    return status;
-  }
-  return "unknown";
+  return PROPOSAL_STATUSES.find((status) => status === value) ?? "unknown";
 }
 
 function normalizeDate(value: unknown): string | null {

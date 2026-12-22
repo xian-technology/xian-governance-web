@@ -756,6 +756,7 @@ button.table-row:hover > svg { color: var(--brand); transform: translateX(2px); 
 
 .status.approved,
 .status.executed,
+.status.scheduled,
 .status.applied {
   background: var(--success-bg);
   color: var(--success);
@@ -763,6 +764,7 @@ button.table-row:hover > svg { color: var(--brand); transform: translateX(2px); 
 }
 
 .status.rejected,
+.status.refused,
 .status.expired {
   background: var(--danger-bg);
   color: var(--danger);

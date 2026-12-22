@@ -39,6 +39,8 @@ Supported proposal kinds:
 
 - `contract_call`
 - `state_patch`
+- `protocol_upgrade`
+- `protocol_cancel`
 
 Important semantics:
 
@@ -49,6 +51,8 @@ Important semantics:
 - approval is weight-first
 - `contract_call` executes immediately once approved
 - `state_patch` schedules a bundle for a future activation height
+- an approved protocol change is applied by the node, which sets the status to
+  `scheduled`, `applied`, `cancelled` or `refused`
 - state-patch execution requires matching local bundles on validator nodes
 
 Useful contract exports:

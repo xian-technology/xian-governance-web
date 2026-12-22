@@ -17,6 +17,15 @@ function renderApp() {
 }
 
 describe("App", () => {
+  it("offers every proposal status as a filter", async () => {
+    renderApp();
+    fireEvent.click((await screen.findAllByRole("button", { name: /proposals/i }))[0]);
+    const all = await screen.findByRole("option", { name: "All statuses" });
+    const options = [...(all.parentElement as HTMLSelectElement).options].map((o) => o.value);
+    expect(options).toEqual(["all", "pending", "approved", "executed", "scheduled", "applied",
+      "cancelled", "refused", "rejected", "expired"]);
+  });
+
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",

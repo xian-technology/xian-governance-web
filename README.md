@@ -232,6 +232,7 @@ The service currently uses a direct-RPC strategy:
   `validators.get_validators_page()` in 25-record requests; active/candidate
   fallbacks use `/validators_active` and `/validators_candidates`
 - state-patch metadata from `governance.get_patch`
+- protocol upgrade and cancellation proposals with the status the node sets
 
 This keeps the app useful against a plain node. Historical event timelines,
 transaction hashes, node readiness attestations, and BDS-backed backfills are

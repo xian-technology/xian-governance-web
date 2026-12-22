@@ -209,3 +209,40 @@ it("keeps an open non-patch proposal votable at any chain height", async () => {
   const proposal = await service.proposal("local", "protocol", 1, "me");
   expect(proposal?.viewer).toMatchObject({ eligible: true, weight: 5 });
 });
+
+it.each(["scheduled", "refused", "cancelled", "applied", "made-up"])(
+  "reports a protocol upgrade with node status %s",
+  async (status) => {
+    const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
+      governanceContract: "governance", membershipContract: "validators" };
+    const components = { gas_schedule: "xvm-gas-2" };
+    vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue([]);
+    vi.spyOn(XianReadClient.prototype, "listEvents").mockRejectedValue(new Error("no bds"));
+    vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
+      method === "get_proposal"
+        ? { kind: "protocol_upgrade", status, protocol: 2, components, activation_height: 1300 }
+        : []);
+    const proposal = await new GovernanceService([network]).proposal("local", "protocol", 1);
+    expect(proposal).toMatchObject({
+      status: status === "made-up" ? "unknown" : status,
+      title: "Upgrade to protocol 2",
+      protocol: 2,
+      activationHeight: 1300,
+      payload: { protocol: 2, components }
+    });
+  },
+);
+
+it("shows the approval of a protocol change in the proposal's timeline", async () => {
+  const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
+    governanceContract: "governance", membershipContract: "validators" };
+  vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue([]);
+  vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
+    method === "get_proposal" ? { kind: "protocol_cancel", status: "applied", protocol: 2 } : []);
+  vi.spyOn(XianReadClient.prototype, "listEvents").mockImplementation(async (_contract, event) =>
+    event === "ProtocolChangeApproved"
+      ? [{ contract: "governance", event, data: { proposal_id: 7, kind: "protocol_cancel" } }] as never
+      : []);
+  const proposal = await new GovernanceService([network]).proposal("local", "protocol", 7);
+  expect(proposal?.timeline?.map((event) => event.title)).toEqual(["Protocol Change Approved #7"]);
+});

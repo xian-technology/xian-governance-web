@@ -1,13 +1,22 @@
 export type GovernanceLayer = "protocol" | "validator";
 
-export type ProposalStatus =
-  | "pending"
-  | "approved"
-  | "executed"
-  | "rejected"
-  | "expired"
-  | "applied"
-  | "unknown";
+/**
+ * Every status a proposal can have on chain. The node, not the contract, sets
+ * `scheduled`, `applied`, `cancelled` and `refused` on approved protocol changes.
+ */
+export const PROPOSAL_STATUSES = [
+  "pending",
+  "approved",
+  "executed",
+  "scheduled",
+  "applied",
+  "cancelled",
+  "refused",
+  "rejected",
+  "expired"
+] as const;
+
+export type ProposalStatus = (typeof PROPOSAL_STATUSES)[number] | "unknown";
 
 export interface NetworkConfig {
   id: string;
@@ -127,6 +136,8 @@ export interface ProposalSummary {
   emergency?: boolean;
   patchId?: string | null;
   activationHeight?: number | string | null;
+  /** The protocol number a protocol upgrade or cancellation is about. */
+  protocol?: number | string | null;
   targetContract?: string | null;
   targetFunction?: string | null;
   arg?: unknown;
