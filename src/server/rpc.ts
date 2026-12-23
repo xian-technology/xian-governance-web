@@ -10,6 +10,8 @@ import { exactInteger, isRecord } from "../shared/format.js";
 import type { ChainStatus, NetworkConfig } from "../shared/types.js";
 
 const READ_RETRY_DELAYS_MS = [250, 750];
+const UNANSWERED_MESSAGE =
+  /request failed|capacity exceeded|timed out|aborted|econnreset|socket hang up|returned 50[234]/i;
 
 export class XianReadClient {
   readonly client: XianClient;
@@ -63,13 +65,9 @@ export class XianReadClient {
     variable: string,
     keys: string[] = [],
   ): Promise<T | null> {
-    try {
-      return (await withReadRetry(() =>
-        this.client.getState(contract, variable, keys),
-      )) as T | null;
-    } catch {
-      return null;
-    }
+    return (await withReadRetry(() =>
+      this.client.getState(contract, variable, keys),
+    )) as T | null;
   }
 
   async abciValue<T = unknown>(path: string): Promise<T | null> {
@@ -123,7 +121,7 @@ async function withReadRetry<T>(operation: () => Promise<T>): Promise<T> {
       return await operation();
     } catch (error) {
       lastError = error;
-      if (attempt >= READ_RETRY_DELAYS_MS.length || !isRetryableReadError(error)) {
+      if (attempt >= READ_RETRY_DELAYS_MS.length || !isUnanswered(error)) {
         throw error;
       }
       await sleep(READ_RETRY_DELAYS_MS[attempt] ?? 0);
@@ -132,24 +130,17 @@ async function withReadRetry<T>(operation: () => Promise<T>): Promise<T> {
   throw lastError;
 }
 
-function isRetryableReadError(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-  const message = error.message.toLowerCase();
-  const name = error.name.toLowerCase();
-  return (
-    name.includes("transport") ||
-    name.includes("timeout") ||
-    message.includes("request failed") ||
-    message.includes("timed out") ||
-    message.includes("aborted") ||
-    message.includes("econnreset") ||
-    message.includes("socket hang up") ||
-    message.includes("returned 502") ||
-    message.includes("returned 503") ||
-    message.includes("returned 504")
-  );
+/** Fall back when the contract refused a read. A node that did not answer stays an error. */
+export function whenRefused<T>(fallback: () => T): (error: unknown) => T {
+  return (error) => {
+    if (isUnanswered(error)) throw error;
+    return fallback();
+  };
+}
+
+function isUnanswered(error: unknown): boolean {
+  return error instanceof Error &&
+    (/transport|timeout/i.test(error.name) || UNANSWERED_MESSAGE.test(error.message));
 }
 
 function sleep(ms: number): Promise<void> {

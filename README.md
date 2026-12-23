@@ -225,6 +225,10 @@ The React app talks to the local Express API:
 | `GET /api/networks/:networkId/state-patches` | State patches associated with protocol-governance proposals. |
 | `POST /api/networks/:networkId/simulate` | Read-only transaction simulation through the configured node. |
 
+A read the node does not answer, because it is down or has no simulation capacity
+left, is retried and then returned as status 502. It is never reported as an
+empty list, so "no open votes" always comes from the chain.
+
 ## Chain Reads
 
 The service currently uses a direct-RPC strategy:

@@ -48,6 +48,20 @@ describe("XianReadClient", () => {
     expect(mocks.call).toHaveBeenCalledTimes(2);
   });
 
+  it("asks again when the node has no room for a simulated read", async () => {
+    mocks.call
+      .mockRejectedValueOnce(new Error("Simulation capacity exceeded on this node; retry later"))
+      .mockResolvedValueOnce(["one"]);
+    await expect(new XianReadClient(network).call("validators", "get_active_validators")).resolves.toEqual(["one"]);
+  });
+
+  it("does not report an unreadable state value as an absent one", async () => {
+    mocks.getState.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("node stopped"));
+    const client = new XianReadClient(network);
+    await expect(client.getState("governance", "proposal_count")).resolves.toBeNull();
+    await expect(client.getState("governance", "proposal_count")).rejects.toThrow("node stopped");
+  });
+
   it("does not retry contract-level read errors", async () => {
     mocks.call.mockRejectedValueOnce(new Error("ABCI query failed"));
 

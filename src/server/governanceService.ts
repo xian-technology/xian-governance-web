@@ -31,7 +31,7 @@ import type {
   ValidatorRecord,
   VoteRecord
 } from "../shared/types.js";
-import { XianReadClient } from "./rpc.js";
+import { whenRefused, XianReadClient } from "./rpc.js";
 import { inactiveValidators, readMembership, readValidatorRegistry } from "./validatorRegistry.js";
 
 /**
@@ -173,19 +173,14 @@ export class GovernanceService {
             "get_policy_config",
             {},
           )
-          .catch(() =>
-            client.abciValue<Record<string, unknown>>("/validators_policy").catch(() => null),
-          ),
+          .catch(whenRefused(() => client.abciValue<Record<string, unknown>>("/validators_policy")))
+          .catch(whenRefused(() => null)),
         this.governanceParameters(networkId),
-        client
-          .getState<number | string | null>(network.membershipContract, "registration_fee")
-          .catch(() => null),
-        client
-          .getState<string[] | null>(network.membershipContract, "types")
-          .catch(() => null),
+        client.getState<number | string | null>(network.membershipContract, "registration_fee"),
+        client.getState<string[] | null>(network.membershipContract, "types"),
         client
           .call<unknown[]>(network.membershipContract, "get_recovery_vote_types", {})
-          .catch(() => [])
+          .catch(whenRefused(() => []))
       ]);
     return {
       membership: isRecord(membership) ? membership : null,
@@ -292,16 +287,10 @@ export class GovernanceService {
       .filter((patchId): patchId is string => Boolean(patchId));
     const patches = await Promise.all(
       patchIds.map(async (patchId) => {
-        try {
-          const patch = await client.call<unknown>(
-            this.networkById(networkId).governanceContract,
-            "get_patch",
-            { patch_id: patchId },
-          );
-          return normalizePatch(patch);
-        } catch {
-          return null;
-        }
+        const patch = await client
+          .call<unknown>(this.networkById(networkId).governanceContract, "get_patch", { patch_id: patchId })
+          .catch(whenRefused(() => null));
+        return normalizePatch(patch);
       }),
     );
     return patches.filter((patch): patch is StatePatchRecord => patch !== null);
@@ -388,14 +377,9 @@ export class GovernanceService {
     const includeVotes = options.includeVotes ?? true;
     const client = this.clientFor(networkId);
     const network = this.networkById(networkId);
-    let raw: unknown;
-    try {
-      raw = await client.call(network.governanceContract, "get_proposal", {
-        proposal_id: proposalId
-      });
-    } catch {
-      return null;
-    }
+    const raw = await client
+      .call<unknown>(network.governanceContract, "get_proposal", { proposal_id: proposalId })
+      .catch(whenRefused(() => null));
     if (!isRecord(raw)) {
       return null;
     }
@@ -462,10 +446,10 @@ export class GovernanceService {
       .scanKeySuffixes(
         `${network.governanceContract}.proposal_vote_weights:${proposalId}:`,
       )
-      .catch(() => []);
+      .catch(whenRefused(() => []));
     const currentMembers = await client
       .call<string[]>(network.governanceContract, "get_members", {})
-      .catch(() => []);
+      .catch(whenRefused(() => []));
     return Array.from(new Set([...currentMembers, ...weightSuffixes]));
   }
 
@@ -536,8 +520,8 @@ export class GovernanceService {
     const network = this.networkById(networkId);
     const raw = await client
       .call<unknown>(network.membershipContract, "get_vote", { proposal_id: proposalId })
-      .catch(() => client.abciValue<unknown>(`/validators_vote/${proposalId}`))
-      .catch(() => null);
+      .catch(whenRefused(() => client.abciValue<unknown>(`/validators_vote/${proposalId}`)))
+      .catch(whenRefused(() => null));
     if (!isRecord(raw)) {
       return null;
     }
@@ -547,8 +531,8 @@ export class GovernanceService {
         .call<unknown[]>(network.membershipContract, "get_vote_records", {
           proposal_id: proposalId
         })
-        .catch(() => client.abciValue<unknown[]>(`/validators_vote_records/${proposalId}`))
-        .catch(() => [])
+        .catch(whenRefused(() => client.abciValue<unknown[]>(`/validators_vote_records/${proposalId}`)))
+        .catch(whenRefused(() => []))
       : [];
     const votes = Array.isArray(votesRaw)
       ? votesRaw.map((record) => normalizeVoteRecord(record, "validator", proposalId))

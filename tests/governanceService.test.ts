@@ -207,6 +207,7 @@ it("has no viewer state for a proposal read without an account", async () => {
   const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
     governanceContract: "governance", membershipContract: "validators" };
   vi.spyOn(XianReadClient.prototype, "listEvents").mockRejectedValue(new Error("no bds"));
+  vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue([]);
   vi.spyOn(XianReadClient.prototype, "getState").mockResolvedValue(null);
   vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
     method === "get_proposal" ? { kind: "contract_call", status: "pending" } : []);
@@ -281,5 +282,40 @@ it("reads the patch and upgrade delays from the governance contract", async () =
   expect(await service.governanceParameters("local")).toMatchObject({
     minPatchDelayBlocks: 20, emergencyPatchDelayBlocks: 5,
     minUpgradeDelayBlocks: 1209600, emergencyUpgradeDelayBlocks: 86400
+  });
+});
+
+describe("reads that the node could not answer", () => {
+  const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
+    governanceContract: "governance", membershipContract: "validators" };
+  const busy = new Error("Simulation capacity exceeded on this node; retry later");
+  const refuse = (method: string, error: Error) => {
+    vi.spyOn(XianReadClient.prototype, "getState").mockImplementation(async (_contract, name) =>
+      name === "proposal_count" || name === "total_votes" ? 1 : null);
+    vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue([]);
+    vi.spyOn(XianReadClient.prototype, "recentEvents").mockRejectedValue(new Error("no bds"));
+    vi.spyOn(XianReadClient.prototype, "listEvents").mockRejectedValue(new Error("no bds"));
+    vi.spyOn(XianReadClient.prototype, "abciValue").mockRejectedValue(error);
+    vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, name) => {
+      if (name === method) throw error;
+      if (name === "get_proposal") return { kind: "contract_call", status: "pending" };
+      return name === "get_vote" ? { type: "topic_vote", status: "pending" } : [];
+    });
+    return new GovernanceService([network]);
+  };
+
+  it.each(["get_proposal", "get_vote", "get_vote_records"])(
+    "fails the list instead of leaving out what a busy node refused (%s)", async (method) => {
+      await expect(refuse(method, busy).proposals("local", "me")).rejects.toThrow(busy);
+    });
+
+  it.each(["get_policy_config", "get_recovery_vote_types"])(
+    "fails the rules instead of showing them empty (%s)", async (method) => {
+      await expect(refuse(method, busy).policy("local")).rejects.toThrow(busy);
+    });
+
+  it.each(["get_proposal", "get_vote"])("keeps the other proposals when the contract refuses one (%s)", async (method) => {
+    const { proposals } = await refuse(method, new Error("No such proposal.")).proposals("local", "me");
+    expect(proposals).toHaveLength(1);
   });
 });
