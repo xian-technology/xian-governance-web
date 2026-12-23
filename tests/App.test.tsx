@@ -472,7 +472,9 @@ describe("App", () => {
       fireEvent.click(screen.getByRole("link", { name: "topic vote" }));
       fireEvent.click(await screen.findByRole("button", { name: "Vote no" }));
 
-      expect(await screen.findByText(/You voted/)).toHaveTextContent("You voted no (weight 10).");
+      await screen.findByText("Voted");
+      expect(screen.queryByText(/You can vote/)).not.toBeInTheDocument();
+      expect(screen.getByText(/You voted/)).toHaveTextContent("You voted no (weight 10).");
       expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         contract: "validators", function: "vote", kwargs: { proposal_id: 1, vote: "no" }
       }));

@@ -42,7 +42,8 @@ function useVoteSubmission({ proposal, networkId, networkChainId, contracts, ses
       if (!active.current) throw new Error("Wallet or proposal changed; review the vote again.");
       return sendGovernanceCall(session.wallet, { chainId, expectedSender: session.account, ...call });
     },
-    onSuccess: () => { if (active.current) onSuccess(); }
+    // Stay pending until the page shows the new tally, so the stamp never contradicts it.
+    onSuccess: async () => { if (active.current) await onSuccess(); }
   });
 }
 
@@ -52,7 +53,7 @@ function VoteActions(props: Props) {
   const votable = canVote(proposal, session.account);
   const retry = isConfirmedOutOfChi(mutation.error) && votable && mutation.variables;
   const cast = castVote(proposal, session.account) ?? (mutation.isSuccess ? side(mutation.variables.support) : null);
-  if (cast) return <VoteStamp vote={cast} fresh={mutation.isSuccess} />;
+  if (cast) return <VoteStamp vote={cast} fresh={!mutation.isIdle} />;
   return <div className="vote-actions">
     {votable ? <VoteButtons disabled={mutation.isPending} onVote={(support) => mutation.mutate({ support })} /> : null}
     {mutation.isPending ? <p className="waiting-line" role="status">Approve the vote in your wallet, then wait for its block.</p> : null}

@@ -83,6 +83,24 @@ describe("governance vote retry", () => {
     expect(sendCall).toHaveBeenCalledOnce();
   });
 
+  it("stamps the vote together with the refreshed tally", async () => {
+    let refreshed = () => {};
+    const { sendCall, rerenderActions } = setup({ submitted: true, admission: "accepted", finalized: true, receipt: { success: true } });
+    rerenderActions({ onSuccess: () => new Promise<void>((resolve) => { refreshed = resolve; }) });
+    fireEvent.click(screen.getByRole("button", { name: "Vote yes" }));
+    await waitFor(() => expect(sendCall).toHaveBeenCalledOnce());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(screen.queryByText("Voted")).not.toBeInTheDocument();
+    await act(async () => refreshed());
+    expect((await screen.findByText("Voted")).closest(".stamp")).toHaveClass("fresh");
+  });
+
+  it("does not press the stamp of a vote cast earlier", () => {
+    const { container, rerenderActions } = setup();
+    rerenderActions({ proposal: { ...proposal, viewer: { ...proposal.viewer!, hasVoted: true, vote: "yes" } } });
+    expect(container.querySelector(".stamp")).not.toHaveClass("fresh");
+  });
+
   it("refuses a retry when the latest proposal is no longer votable", async () => {
     const { sendCall } = setup();
     const retry = await failVote();
