@@ -386,6 +386,16 @@ describe("App", () => {
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     });
 
+    it("does not call a bundle approved before the vote has passed", async () => {
+      changeResponse("/state-patches", () => ({
+        patches: [{ patchId: "fix", proposalId: 7, status: "proposed", bundleHash: BUNDLE_HASH, activationHeight: 150 }]
+      }));
+      renderApp("/patches/fix");
+      fireEvent.change(await screen.findByRole("textbox", { name: "State patch bundle JSON" }), { target: { value: BUNDLE } });
+      expect(screen.getByText("This is the proposed bundle.")).toBeInTheDocument();
+      expect(screen.queryByText(/validators approved/)).not.toBeInTheDocument();
+    });
+
     it("computes a hash without a patch to compare against", async () => {
       renderApp("/patches");
       fireEvent.change(screen.getByRole("textbox", { name: "State patch bundle JSON" }), { target: { value: BUNDLE } });

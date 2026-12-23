@@ -3,7 +3,7 @@ import { ArrowLeft } from "lucide-react";
 
 import type { StatePatchRecord } from "../../shared/types";
 import { getStatePatches } from "../api";
-import { BundleVerifier } from "../BundleVerifier";
+import { BundleVerifier, type BundleStage } from "../BundleVerifier";
 import {
   Empty, Fact, Facts, formatDateTime, Loading, PageHeader, ReferenceLinks, Section, Status
 } from "../components";
@@ -22,12 +22,12 @@ export function Patches() {
   return (
     <>
       <PageHeader title="State patches">
-        Approved changes to stored chain state. Every validator needs the exact bundle before its activation block.
+        Corrections to stored chain state. Every validator needs the exact approved bundle before its activation block.
       </PageHeader>
       <PatchesError error={error} />
       {data ? <PatchTable patches={data.patches} /> : null}
       {!data && !error ? <Loading label="Loading state patches" /> : null}
-      <BundleVerifier expectedHash={null} />
+      <BundleVerifier />
     </>
   );
 }
@@ -104,9 +104,14 @@ function PatchDetail({ patch }: { patch: StatePatchRecord }) {
         <Application patch={patch} />
       </Facts>
       <ReferenceLinks uri={patch.uri} summary={patch.summary} />
-      <BundleVerifier expectedHash={patch.bundleHash ?? null} />
+      {patch.bundleHash ? <BundleVerifier expected={{ hash: patch.bundleHash, stage: stageOf(patch) }} /> : null}
     </>
   );
+}
+
+/** Only a decided vote makes a bundle the approved one. */
+function stageOf({ status }: StatePatchRecord): BundleStage {
+  return status === "approved" || status === "applied" ? "approved" : "proposed";
 }
 
 /** Present only once the node has applied the patch. */
