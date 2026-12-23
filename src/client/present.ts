@@ -1,5 +1,5 @@
 import { amountValue, isPastExpiry, isRecord, percent } from "../shared/format";
-import type { ProposalSummary } from "../shared/types";
+import type { ProposalDetail, ProposalSummary } from "../shared/types";
 import { getVoteTypeSpec } from "./validatorVote";
 
 type Weight = number | string;
@@ -105,9 +105,14 @@ export function statusLabel(
   return isPastExpiry(proposal.expiresAt, now) ? "Voting ended" : "Open";
 }
 
+/** What a proposal asks for. The payload of a validator vote is its whole on-chain record. */
+export function contentRows({ type, arg, payload }: Pick<ProposalDetail, "type" | "arg" | "payload">) {
+  return payloadRows(arg ?? payload, getVoteTypeSpec(type)?.scalar?.label);
+}
+
 /** The fields a proposal sets, as label and text. Absent fields are left out. */
-export function payloadRows(payload: unknown): [label: string, value: string][] {
-  if (!isRecord(payload) || amountValue(payload) !== null) return rowsOf([["value", payload]]);
+export function payloadRows(payload: unknown, bareLabel = "Value"): [label: string, value: string][] {
+  if (!isRecord(payload) || amountValue(payload) !== null) return rowsOf([[bareLabel, payload]]);
   return rowsOf(Object.entries(payload));
 }
 

@@ -132,7 +132,8 @@ describe("App", () => {
             requiredYesWeight: 20,
             totalWeightSnapshot: 20,
             uri: "https://github.com/xian-network/governance/discussions/1",
-            payload: { topic: "topic vote" },
+            arg: { topic: "topic vote" },
+            payload: { arg: { topic: "topic vote" }, type: "topic_vote", voters: ["abc"], yes_weight: 10 },
             votes: [
               {
                 proposalId: 1,
@@ -256,6 +257,7 @@ describe("App", () => {
     expect(within(ballot).getByRole("button", { name: "Connect wallet to vote" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "topic vote" })).toBeInTheDocument();
     expect(screen.getByText("Topic").parentElement).toHaveTextContent("topic vote");
+    expect(screen.queryByText("Yes weight")).not.toBeInTheDocument();
     expect(document.title).toBe("Proposal #1 | Xian Governance");
   });
 

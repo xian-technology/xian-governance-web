@@ -8,7 +8,7 @@ import { CopyButton, Empty, formatDateTime, Loading, ReferenceLinks, Section, St
 import { useAccountName, useConsole, useMonikers, useProposals } from "../console";
 import { HistoryEvents } from "../HistoryEvents";
 import { Link } from "../Link";
-import { formatAmount, humanize, payloadRows, statusLabel, typeLabel } from "../present";
+import { contentRows, formatAmount, humanize, statusLabel, typeLabel } from "../present";
 import { proposalEffect } from "../proposalEffect";
 import { proposalReference, titleTransition } from "../ProposalRow";
 import { sortVotes } from "../QuorumTrack";
@@ -64,7 +64,7 @@ function ProposalBody({ proposal }: { proposal: ProposalDetail }) {
       <Ballot proposal={proposal} />
       <div className="proposal-body">
         <About proposal={proposal} />
-        <Payload payload={proposal.payload} />
+        <Contents proposal={proposal} />
         <Votes votes={proposal.votes} />
         <Timeline proposal={proposal} />
       </div>
@@ -90,13 +90,13 @@ function About({ proposal }: { proposal: ProposalDetail }) {
   );
 }
 
-function Payload({ payload }: { payload: unknown }) {
+function Contents({ proposal }: { proposal: ProposalDetail }) {
   const monikers = useMonikers();
-  const raw = JSON.stringify(payload, null, 2);
+  const raw = JSON.stringify(proposal.payload, null, 2);
   return (
     <Section title="What it contains" aside={<CopyButton value={raw} label="Copy JSON" />}>
       <dl className="payload">
-        {payloadRows(payload).map(([label, value]) => (
+        {contentRows(proposal).map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
             <dd>

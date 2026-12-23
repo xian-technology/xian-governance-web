@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  formatAmount, formatBps, humanize, payloadRows, policyLabel, quorumStanding, statusLabel,
+  contentRows, formatAmount, formatBps, humanize, payloadRows, policyLabel, quorumStanding, statusLabel,
   timeAgo, timeLeft, typeLabel
 } from "../src/client/present";
 import type { ProposalSummary } from "../src/shared/types";
@@ -102,5 +102,15 @@ describe("payload rows", () => {
     expect(payloadRows([1, 2])).toEqual([["Value", "[\n  1,\n  2\n]"]]);
     expect(payloadRows({ __big_int__: "99999999999999999999" })).toEqual([["Value", "99999999999999999999"]]);
     expect(payloadRows(null)).toEqual([]);
+  });
+
+  it("shows what a validator vote proposes, not the chain's bookkeeping", () => {
+    const record = (arg: unknown) => ({ arg, payload: { arg, voters: ["a"], yes_weight: 10 } });
+    expect(contentRows({ type: "add_member", ...record("abcdef") })).toEqual([["Validator account", "abcdef"]]);
+    expect(contentRows({ type: "update_policy", ...record({ max_validators: 24 }) })).toEqual([["Max validators", "24"]]);
+    expect(contentRows({ type: "chi_cost_change", ...record(30) })).toEqual([["Value", "30"]]);
+    expect(contentRows({ type: "chi_cost_change", ...record(0) })).toEqual([["Value", "0"]]);
+    expect(contentRows({ type: "contract_call", payload: { target_contract: "currency" } }))
+      .toEqual([["Target contract", "currency"]]);
   });
 });
