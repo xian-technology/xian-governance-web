@@ -140,6 +140,24 @@ describe("validator vote arg builder", () => {
       ),
     ).toEqual({ contract_name: "currency", amount: 1000, to: "recipient" });
 
+    for (const to of ["<account>", "two words"]) {
+      expect(() => buildValidatorArg(dao, {}, JSON.stringify({ contract_name: "currency", amount: 1000, to })))
+        .toThrow("DAO recipient must be an account or contract name");
+    }
+    expect(() => buildValidatorArg(dao, {}, dao.rawPlaceholder!)).toThrow(/recipient/);
+
+    expect(() => buildValidatorArg(dao, {}, '{"contract_name":"currency","amount":0,"to":"recipient"}'))
+      .toThrow("DAO amount must be a positive number");
+    const rewardSplit = getVoteTypeSpec("reward_change")!;
+    for (const wrong of ["{}", "[1]", "[1,0,0,0,0]"]) {
+      expect(() => buildValidatorArg(rewardSplit, {}, wrong)).toThrow("Reward split must contain exactly four values");
+    }
+    const voteTypes = getVoteTypeSpec("change_types")!;
+    for (const wrong of ["{}", "[]"]) {
+      expect(() => buildValidatorArg(voteTypes, {}, wrong)).toThrow("Vote types must be a non-empty list");
+    }
+    expect(() => buildValidatorArg(voteTypes, {}, '["topic_vote"]')).toThrow("Vote types must retain recovery type");
+
     const chi = getVoteTypeSpec("chi_cost_change")!;
     expect(() => buildValidatorArg(chi, {}, "0")).toThrow(/positive integer/);
 

@@ -227,7 +227,7 @@ export function buildValidatorArg(
 ): unknown {
   if (spec.shape === "raw") {
     const arg = parseJson(rawJson);
-    validateRawArgument(spec.value, arg);
+    RAW_ARGUMENT_CHECKS[spec.value]?.(arg);
     return arg;
   }
   if (spec.shape === "account") {
@@ -342,60 +342,67 @@ function voteAmount(value: unknown): bigint | null {
   return BigInt(whole + fraction.padEnd(30, "0"));
 }
 
-function validateRawArgument(type: string, arg: unknown): void {
-  if (type === "reward_change") {
-    if (!Array.isArray(arg) || arg.length !== 4) {
-      throw new Error("Reward split must contain exactly four values");
-    }
-    const amounts = arg.map(voteAmount);
-    if (!amounts.every((amount): amount is bigint => amount !== null && amount >= 0n)) {
-      throw new Error("Reward split values must be non-negative numbers");
-    }
-    if (amounts.reduce((sum, amount) => sum + amount, 0n) !== UNIT) {
-      throw new Error("Reward split values must sum to 1");
-    }
-    return;
-  }
+/** Arguments typed as JSON that the chain would refuse, or accept and lose. */
+const RAW_ARGUMENT_CHECKS: Partial<Record<string, (arg: unknown) => void>> = {
+  reward_change: requireRewardSplit,
+  dao_payout: requireDaoPayout,
+  chi_cost_change: requireChiCost,
+  change_types: requireVoteTypes
+};
 
-  if (type === "dao_payout") {
-    if (!isPlainRecord(arg)) {
-      throw new Error("DAO payout must be an object");
-    }
-    const allowedKeys = new Set(["contract_name", "amount", "to"]);
-    if (Object.keys(arg).some((key) => !allowedKeys.has(key))) {
-      throw new Error("DAO payout contains an unexpected field");
-    }
-    requireNonEmptyString(arg.contract_name, "Contract name");
-    requireNonEmptyString(arg.to, "DAO recipient");
-    if ((voteAmount(arg.amount) ?? 0n) <= 0n) {
-      throw new Error("DAO amount must be a positive number");
-    }
-    return;
+function requireRewardSplit(arg: unknown): void {
+  if (!Array.isArray(arg) || arg.length !== 4) {
+    throw new Error("Reward split must contain exactly four values");
   }
-
-  if (type === "chi_cost_change") {
-    const rate = voteInteger(arg);
-    if (rate === null || rate <= 0n || rate >= 10n ** 61n) {
-      throw new Error("Chi cost must be a positive integer with at most 61 digits");
-    }
-    return;
+  const amounts = arg.map(voteAmount);
+  if (!amounts.every((amount): amount is bigint => amount !== null && amount >= 0n)) {
+    throw new Error("Reward split values must be non-negative numbers");
   }
+  if (amounts.reduce((sum, amount) => sum + amount, 0n) !== UNIT) {
+    throw new Error("Reward split values must sum to 1");
+  }
+}
 
-  if (type === "change_types") {
-    if (!Array.isArray(arg) || arg.length === 0) {
-      throw new Error("Vote types must be a non-empty list");
-    }
-    const values = arg.map((value) => {
-      requireNonEmptyString(value, "Vote type");
-      return value as string;
-    });
-    if (new Set(values).size !== values.length) {
-      throw new Error("Vote types must not contain duplicates");
-    }
-    for (const recoveryType of RECOVERY_VOTE_TYPES) {
-      if (!values.includes(recoveryType)) {
-        throw new Error(`Vote types must retain recovery type ${recoveryType}`);
-      }
+function requireDaoPayout(arg: unknown): void {
+  if (!isPlainRecord(arg)) {
+    throw new Error("DAO payout must be an object");
+  }
+  const allowedKeys = new Set(["contract_name", "amount", "to"]);
+  if (Object.keys(arg).some((key) => !allowedKeys.has(key))) {
+    throw new Error("DAO payout contains an unexpected field");
+  }
+  requireNonEmptyString(arg.contract_name, "Contract name");
+  requireNonEmptyString(arg.to, "DAO recipient");
+  // The chain accepts any text here, and a payout to an unowned name is lost.
+  if (/[<>\s]/.test(String(arg.to))) {
+    throw new Error("DAO recipient must be an account or contract name");
+  }
+  if ((voteAmount(arg.amount) ?? 0n) <= 0n) {
+    throw new Error("DAO amount must be a positive number");
+  }
+}
+
+function requireChiCost(arg: unknown): void {
+  const rate = voteInteger(arg);
+  if (rate === null || rate <= 0n || rate >= 10n ** 61n) {
+    throw new Error("Chi cost must be a positive integer with at most 61 digits");
+  }
+}
+
+function requireVoteTypes(arg: unknown): void {
+  if (!Array.isArray(arg) || arg.length === 0) {
+    throw new Error("Vote types must be a non-empty list");
+  }
+  const values = arg.map((value) => {
+    requireNonEmptyString(value, "Vote type");
+    return value as string;
+  });
+  if (new Set(values).size !== values.length) {
+    throw new Error("Vote types must not contain duplicates");
+  }
+  for (const recoveryType of RECOVERY_VOTE_TYPES) {
+    if (!values.includes(recoveryType)) {
+      throw new Error(`Vote types must retain recovery type ${recoveryType}`);
     }
   }
 }
