@@ -142,17 +142,6 @@ export function isConfirmedOutOfChi(error: unknown): boolean {
     result.receipt?.success === false && typeof reason === "string" && /out of chi/i.test(reason);
 }
 
-export async function submitVote(
-  wallet: InjectedXianWallet,
-  context: SigningContext,
-  contracts: GovernanceContracts,
-  proposal: ProposalDetail,
-  support: boolean,
-) {
-  const call = voteCallFor(proposal.layer, proposal.proposalId, support, contracts);
-  return sendGovernanceCall(wallet, { ...context, ...call });
-}
-
 export async function submitExpire(
   wallet: InjectedXianWallet,
   context: SigningContext,

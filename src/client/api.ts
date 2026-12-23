@@ -7,8 +7,7 @@ import type {
   ProposalDetail,
   ProposalListResponse,
   StatePatchListResponse,
-  ValidatorListResponse,
-  VoteRecord
+  ValidatorListResponse
 } from "../shared/types";
 import { isRecord } from "../shared/format";
 
@@ -71,16 +70,6 @@ export function getProposal(
 
 function accountQuery(account?: string | null): string {
   return account ? `?account=${encodeURIComponent(account)}` : "";
-}
-
-export function getProposalVotes(
-  networkId: string,
-  layer: GovernanceLayer,
-  proposalId: number,
-) {
-  return apiGet<{ votes: VoteRecord[] }>(
-    `/api/networks/${networkId}/proposals/${layer}/${proposalId}/votes`,
-  );
 }
 
 export function getValidators(networkId: string) {

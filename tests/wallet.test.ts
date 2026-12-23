@@ -8,8 +8,9 @@ import {
   canVote,
   resolveGovernanceContracts,
   resolveSigningChainId,
+  sendGovernanceCall,
   submitExpire,
-  submitVote
+  voteCallFor
 } from "../src/client/wallet";
 import type { ProposalDetail } from "../src/shared/types";
 
@@ -38,6 +39,11 @@ const baseProposal: ProposalDetail = {
   payload: {}
 };
 
+function sendVote(wallet: InjectedXianWallet) {
+  const call = voteCallFor(baseProposal.layer, baseProposal.proposalId, true, contracts);
+  return sendGovernanceCall(wallet, { chainId: "chain-a", expectedSender: "me", ...call });
+}
+
 describe("wallet governance calls", () => {
   it("defaults missing contract names", () => {
     expect(resolveGovernanceContracts(null)).toEqual({
@@ -52,9 +58,9 @@ describe("wallet governance calls", () => {
 
   it("submits protocol votes to the configured governance contract", async () => {
     const sendCall = vi.fn(async () => ({ txHash: "abc", submitted: true, admission: "unknown", finalized: true, receipt: { success: true } }));
-    const wallet = { sendCall } as unknown as Parameters<typeof submitVote>[0];
+    const wallet = { sendCall } as unknown as Parameters<typeof sendVote>[0];
 
-    await submitVote(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, baseProposal, true);
+    await sendVote(wallet);
 
     expect(sendCall).toHaveBeenCalledWith(
       {
@@ -90,7 +96,7 @@ describe("wallet governance calls", () => {
     const request = vi.fn(async () => ({ capabilities: { sendCall: true } }));
     const wallet = new InjectedXianWallet({ request, on: vi.fn(), removeListener: vi.fn() });
 
-    await expect(submitVote(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, baseProposal, true))
+    await expect(sendVote(wallet))
       .rejects.toMatchObject({ code: 4200, message: expect.stringContaining("Update the wallet") });
     expect(request).toHaveBeenCalledExactlyOnceWith({ method: "xian_getWalletInfo" });
   });
@@ -109,8 +115,8 @@ describe("wallet governance call outcomes", () => {
 
   for (const [label, outcome, message] of cases) {
     it(`rejects a vote that ${label}`, async () => {
-      const wallet = { sendCall: vi.fn(async () => outcome) } as unknown as Parameters<typeof submitVote>[0];
-      await expect(submitVote(wallet, { chainId: "chain-a", expectedSender: "me" }, contracts, baseProposal, true)).rejects.toThrow(message);
+      const wallet = { sendCall: vi.fn(async () => outcome) } as unknown as Parameters<typeof sendVote>[0];
+      await expect(sendVote(wallet)).rejects.toThrow(message);
     });
 
     it(`rejects an expiration that ${label}`, async () => {
