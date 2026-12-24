@@ -91,6 +91,7 @@ describe("governance vote retry", () => {
     await waitFor(() => expect(sendCall).toHaveBeenCalledOnce());
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
     expect(screen.queryByText("Voted")).not.toBeInTheDocument();
+    for (const name of ["Vote yes", "Vote no"]) expect(screen.getByRole("button", { name })).toBeDisabled();
     await act(async () => refreshed());
     expect((await screen.findByText("Voted")).closest(".stamp")).toHaveClass("fresh");
   });
@@ -142,6 +143,23 @@ describe("governance vote retry", () => {
     rerenderActions({ session: { ...props.session, account: null, wallet: null } });
     await act(async () => { finish(new Response(JSON.stringify({ status: 0, chi_used: 18000 }))); });
     expect(sendCall).toHaveBeenCalledOnce();
+  });
+
+  it("offers voting only once the network's chain ID is known", async () => {
+    const { sendCall, rerenderActions } = setup({ submitted: true, admission: "accepted", finalized: true, receipt: { success: true } });
+    rerenderActions({ networkChainId: undefined });
+    for (const name of ["Vote yes", "Vote no"]) expect(screen.getByRole("button", { name })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(/waiting for the network's chain id/i);
+    rerenderActions({});
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Vote yes" }));
+    await waitFor(() => expect(sendCall).toHaveBeenCalledOnce());
+  });
+
+  it("does not mention the chain ID to an account that cannot vote", () => {
+    const { rerenderActions } = setup();
+    rerenderActions({ networkChainId: undefined, proposal: { ...proposal, viewer: { ...proposal.viewer!, eligible: false } } });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("refuses signing on a wallet/console chain mismatch", async () => {

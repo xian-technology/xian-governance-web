@@ -49,13 +49,13 @@ function useVoteSubmission({ proposal, networkId, networkChainId, contracts, ses
 
 function VoteActions(props: Props) {
   const mutation = useVoteSubmission(props);
-  const { proposal, session } = props;
+  const { proposal, session, networkChainId } = props;
   const votable = canVote(proposal, session.account);
   const retry = isConfirmedOutOfChi(mutation.error) && votable && mutation.variables;
   const cast = castVote(proposal, session.account) ?? (mutation.isSuccess ? side(mutation.variables.support) : null);
   if (cast) return <VoteStamp vote={cast} fresh={!mutation.isIdle} />;
   return <div className="vote-actions">
-    {votable ? <VoteButtons disabled={mutation.isPending} onVote={(support) => mutation.mutate({ support })} /> : null}
+    {votable ? <VoteButtons ready={Boolean(networkChainId)} pending={mutation.isPending} onVote={(support) => mutation.mutate({ support })} /> : null}
     {mutation.isPending ? <p className="waiting-line" role="status">Approve the vote in your wallet, then wait for its block.</p> : null}
     {mutation.error ? <div role="alert" className="notice error">{mutation.error.message}</div> : null}
     {retry ? <RetryOffer support={retry.support} onRetry={() => mutation.mutate({ support: retry.support, retry: true })} /> : null}
@@ -72,15 +72,20 @@ function RetryOffer({ support, onRetry }: { support: boolean; onRetry: () => voi
   </div>;
 }
 
-function VoteButtons({ disabled, onVote }: { disabled: boolean; onVote: (support: boolean) => void }) {
-  return <div className="vote-buttons">
-    <button type="button" disabled={disabled} className="button vote-yes" onClick={() => onVote(true)}>
-      <Check size={18} /> Vote yes
-    </button>
-    <button type="button" disabled={disabled} className="button vote-no" onClick={() => onVote(false)}>
-      <X size={18} /> Vote no
-    </button>
-  </div>;
+/** Without the network's chain ID no vote can be signed, and its arrival resets the vote state. */
+function VoteButtons({ ready, pending, onVote }: { ready: boolean; pending: boolean; onVote: (support: boolean) => void }) {
+  const disabled = pending || !ready;
+  return <>
+    <div className="vote-buttons">
+      <button type="button" disabled={disabled} className="button vote-yes" onClick={() => onVote(true)}>
+        <Check size={18} /> Vote yes
+      </button>
+      <button type="button" disabled={disabled} className="button vote-no" onClick={() => onVote(false)}>
+        <X size={18} /> Vote no
+      </button>
+    </div>
+    {ready ? null : <p className="waiting-line" role="status">Waiting for the network's chain ID.</p>}
+  </>;
 }
 
 const side = (support: boolean) => support ? "yes" : "no";
