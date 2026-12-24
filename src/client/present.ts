@@ -116,10 +116,13 @@ export function payloadRows(payload: unknown, bareLabel = "Value"): [label: stri
   return rowsOf(Object.entries(payload));
 }
 
+/** Fields that the proposal form names differently from the contract. */
+const FIELD_LABELS = new Map([["kwargs", "Arguments"], ["uri", "URI"]]);
+
 function rowsOf(entries: [string, unknown][]): [string, string][] {
   return entries
     .filter(([, value]) => value != null && value !== "")
-    .map(([key, value]) => [humanize(key), payloadText(value)]);
+    .map(([key, value]) => [FIELD_LABELS.get(key) ?? humanize(key), payloadText(value)]);
 }
 
 function payloadText(value: unknown): string {

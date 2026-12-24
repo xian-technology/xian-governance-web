@@ -93,13 +93,14 @@ describe("payload rows", () => {
       contract_name: "currency", amount: { __fixed__: "1000.5" }, uri: null, bundle_hash: undefined,
       note: "", kwargs: { a: 1 }, emergency: false
     })).toEqual([
-      ["Contract name", "currency"], ["Amount", "1000.5"], ["Kwargs", '{\n  "a": 1\n}'], ["Emergency", "false"]
+      ["Contract name", "currency"], ["Amount", "1000.5"], ["Arguments", '{\n  "a": 1\n}'], ["Emergency", "false"]
     ]);
   });
 
   it("shows a bare argument as one value", () => {
     expect(payloadRows("abcdef")).toEqual([["Value", "abcdef"]]);
     expect(payloadRows([1, 2])).toEqual([["Value", "[\n  1,\n  2\n]"]]);
+    expect(payloadRows({ uri: "https://example.org" })).toEqual([["URI", "https://example.org"]]);
     expect(payloadRows({ __big_int__: "99999999999999999999" })).toEqual([["Value", "99999999999999999999"]]);
     expect(payloadRows(null)).toEqual([]);
   });
