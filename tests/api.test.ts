@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createApiApp } from "../src/server/app";
 import type { GovernanceService } from "../src/server/governanceService";
@@ -130,6 +130,18 @@ describe("api app", () => {
         expect(body.error).toMatch(/too large/i);
       });
     expect(simulated).toBe(false);
+  });
+
+  it("tells whether a transaction is confirmed", async () => {
+    const receipt = vi.fn(async (_network: string, txHash: string) =>
+      txHash === "A".repeat(64) ? { success: false, message: "Expired", txHash } : null);
+    const app = createApiApp({ ...fakeService(), receipt } as unknown as GovernanceService);
+
+    await request(app).get(`/api/networks/local/transactions/${"A".repeat(64)}`)
+      .expect(200, { receipt: { success: false, message: "Expired", txHash: "A".repeat(64) } });
+    await request(app).get(`/api/networks/local/transactions/${"B".repeat(64)}`).expect(200, { receipt: null });
+    await request(app).get("/api/networks/local/transactions/abc%2Fstatus").expect(400);
+    expect(receipt).toHaveBeenCalledTimes(2);
   });
 
   it("preserves large integers in simulation replies", async () => {

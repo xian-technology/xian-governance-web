@@ -43,6 +43,14 @@
   --page: 1200px;
   --control: 8px;
   --card: 14px;
+
+  /* The wallet dialog of @xian-tech/web-kit. */
+  --xian-connect-surface: var(--panel);
+  --xian-connect-text: var(--ink);
+  --xian-connect-muted: var(--muted);
+  --xian-connect-line: var(--line-strong);
+  --xian-connect-radius: var(--card);
+  --xian-connect-font: var(--sans);
 }
 
 *, *::before, *::after { box-sizing: border-box; }

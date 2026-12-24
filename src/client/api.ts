@@ -6,6 +6,7 @@ import type {
   NetworkPolicy,
   ProposalDetail,
   ProposalListResponse,
+  Receipt,
   StatePatchListResponse,
   ValidatorListResponse
 } from "../shared/types";
@@ -78,6 +79,12 @@ export function getValidators(networkId: string) {
 
 export function getStatePatches(networkId: string) {
   return apiGet<StatePatchListResponse>(`/api/networks/${networkId}/state-patches`);
+}
+
+/** The receipt of a transaction, or null while the chain has not confirmed it. */
+export async function getReceipt(networkId: string, txHash: string) {
+  const { receipt } = await apiGet<{ receipt: Receipt | null }>(`/api/networks/${networkId}/transactions/${txHash}`);
+  return receipt;
 }
 
 export async function simulate(networkId: string, body: unknown) {

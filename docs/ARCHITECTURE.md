@@ -2,7 +2,7 @@
 
 `xian-governance-web` is a validator governance operations console. It combines
 a small Express read API with a React client that submits signed governance
-actions through the injected Xian browser wallet provider.
+actions through the connected Xian wallet (browser extension or WalletConnect).
 
 ## Components
 
@@ -26,7 +26,9 @@ actions through the injected Xian browser wallet provider.
   exact call that is previewed, simulated, and signed.
 - `src/client/styles/`: design tokens (`base.css`), component and page styles,
   and all animations (`motion.css`), which reduced-motion settings switch off.
-- `src/client/wallet.ts`: injected wallet discovery, request submission, and
+- `src/client/walletNetwork.ts`: the shown network as a connected wallet needs
+  it, chain ID and receipts, read through the API.
+- `src/client/wallet.ts`: wallet discovery, request submission, and
   structured transaction failure receipts.
 - `src/client/ProposalVoteActions.tsx`: vote controls scoped to the current
   account, chain, network, and proposal. A confirmed out-of-chi vote exposes an
@@ -43,7 +45,7 @@ flowchart LR
   Browser["React client"] --> API["Express API"]
   API --> SDK["@xian-tech/client"]
   SDK --> Node["Xian RPC node"]
-  Browser --> Wallet["Injected Xian wallet"]
+  Browser --> Wallet["Xian wallet"]
   Wallet --> Provider["@xian-tech/provider"]
   Provider --> Node
 ```
@@ -53,8 +55,7 @@ flowchart LR
 - The app consumes JS SDK packages from the sibling `xian-js` repo.
 - The server is read-only for governance actions and never holds validator
   private keys.
-- The browser signs governance transactions through the injected wallet
-  provider.
+- The connected wallet signs governance transactions.
 - Shared state-patch hash logic lives in `src/shared/` so the UI and tests use
   the same canonical JSON behavior.
 

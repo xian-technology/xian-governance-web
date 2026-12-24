@@ -8,8 +8,8 @@ state-patch bundle verification.
 
 The app is a TypeScript full-stack web app: a small Express API reads chain
 state through `@xian-tech/client`, while the React client submits governance
-transactions through the injected Xian wallet provider from
-`@xian-tech/provider`. The backend is read-only for governance actions; it
+transactions through the Xian wallet the user connects: the browser extension
+or, over WalletConnect, a wallet on the phone. The backend is read-only for governance actions; it
 does not hold validator keys and does not proxy signed transactions.
 
 ## Governance Flow
@@ -20,7 +20,7 @@ flowchart LR
   React --> API["Express governance API"]
   API --> Client["@xian-tech/client"]
   Client --> Node["Xian RPC node"]
-  React --> Wallet["Injected Xian wallet"]
+  React --> Wallet["Xian wallet"]
   Wallet --> Provider["@xian-tech/provider"]
   Provider --> Node
   API --> Protocol["governance contract"]
@@ -69,8 +69,9 @@ Express serves the built client bundle.
   wrong, never decoration. Motion shows a change (a vote recorded, a page
   opened) and stops when the system asks for reduced motion.
 - **Wallet-first signing.** Votes and proposal creation are submitted through
-  the injected wallet provider. Users review and sign the exact chain call in
-  their wallet.
+  the connected wallet. Users review and sign the exact chain call there. For
+  a wallet on the phone the browser waits for the receipt through this app's
+  own API, because it has no node of its own to ask.
 - **Read-only backend.** The Express server reads chain state, normalizes it
   for the UI, and exposes simulation. It does not store private keys or submit
   validator transactions.
@@ -79,7 +80,7 @@ Express serves the built client bundle.
   common proposal, vote, validator, and state-patch types under `src/shared/`.
 - **Direct RPC mode.** The current app reads current governance state directly
   from a configured Xian RPC node. It is not a persistent historical indexer.
-- **SDK contract lives in `xian-js`.** RPC calls and injected-wallet behavior
+- **SDK contract lives in `xian-js`.** RPC calls and wallet behavior
   come from the sibling JS / TS SDK packages rather than repo-local copies.
 - **State-patch hashes are deterministic.** The browser verifier uses the same
   canonical JSON ordering and SHA-256 bundle hash format expected by the
@@ -123,7 +124,7 @@ Offset-aware timestamps retain their supplied offset; absent times remain null.
 | Overview | Opens on what needs your vote (or, without a wallet, on what is open), the state of the network, the next scheduled state patch, and recent governance activity. |
 | Proposals | Lists protocol and validator-governance proposals in one filterable view (layer, status, type, needs-my-vote, emergency, expiring-soon, free-text search) with status, type, generated title, vote totals, weights, and thresholds. |
 | Proposal page | Every proposal has its own address, `/proposals/<layer>/<id>`, for sharing. Shows its metadata, a quorum track with one segment per validator and a threshold mark, an effect/risk preview, per-account eligibility, a voter matrix that distinguishes "not voted" from "ineligible", off-chain references (explicit URI plus links detected in summaries), raw payload JSON, and wallet-backed yes / no / expire actions. Signing is blocked on a wallet/network chain-id mismatch. A confirmed vote that runs out of chi offers an explicit "Vote again" action: it checks current eligibility, simulates the same choice again, and requests a new wallet approval with estimated chi plus the 2-chi margin. The failed transaction fee remains charged; uncertain confirmations and other failures are not retried automatically. |
-| New proposal | Typed wizard for protocol contract-call, protocol state-patch, and all validator-governance vote types, with local validation, immutable recovery-vote enforcement, state-patch activation-height checks, an exact-call preview, and a `/simulate` preflight before signing through the injected wallet. |
+| New proposal | Typed wizard for protocol contract-call, protocol state-patch, and all validator-governance vote types, with local validation, immutable recovery-vote enforcement, state-patch activation-height checks, an exact-call preview, and a `/simulate` preflight before signing in the wallet. |
 | Validators | Displays active, candidate, and exited/removed validators from the complete registry, with operational attention counts and detail covering lifecycle timestamps, selection eligibility, power, bonds/delegation, pending unbonds, commission/rewards, jail/unjail, slash totals, and last evidence. |
 | State patches | Lists scheduled patches returned by `governance.get_patch` with a detail panel, and verifies pasted bundle JSON against the canonical bundle hash — including a direct match check against a selected patch's on-chain `bundle_hash`. |
 | Rules | Shows governance thresholds and delays, validator-set policy (`validators.get_policy_config`), registration fee, and allowed vote types, and marks the immutable recovery votes. |
@@ -163,6 +164,7 @@ cp .env.example .env
 | `XIAN_DASHBOARD_URL` | Optional link target for an existing node dashboard. Bracket IPv6 literals, for example `http://[::1]:8080`. | `http://127.0.0.1:8080` |
 | `XIAN_GOVERNANCE_CONTRACT` | Protocol-governance contract name. | `governance` |
 | `XIAN_MEMBERSHIP_CONTRACT` | Validator-governance / membership contract name. | `validators` |
+| `VITE_WALLETCONNECT_PROJECT_ID` | Build-time variable (shell environment, not `.env`): WalletConnect project ID. Empty offers only the browser extension. | the shared Xian project |
 | `CORS_ORIGINS` | Comma-separated cross-origin allowlist for the API. Empty means same-origin only; `*` allows any origin. | unset (same-origin) |
 
 The current config loader builds a single network from environment variables.
@@ -189,7 +191,9 @@ multi-network environment parsing is not implemented yet.
     form, its inputs, and the pure step from a draft to the exact call.
   - `console.tsx` — current network, wallet, and shared queries.
   - `api.ts` — typed frontend API client.
-  - `wallet.ts` — injected-wallet discovery, account / chain tracking, voting
+  - `walletNetwork.ts` — the shown network as a connected wallet needs it:
+    chain ID and receipts.
+  - `wallet.ts` — wallet discovery, account / chain tracking, voting
     calls, and vote eligibility helpers.
   - `styles/`, `main.tsx` — design tokens, component and motion styles, and
     the Vite entrypoint.
@@ -223,6 +227,7 @@ The React app talks to the local Express API:
 | `GET /api/networks/:networkId/proposals/:layer/:proposalId/votes` | Voter records for one proposal. |
 | `GET /api/networks/:networkId/validators` | Active validators, pending/approved candidates, and inactive terminal records with normalized lifecycle, staking, slashing, evidence, and unbond state. |
 | `GET /api/networks/:networkId/state-patches` | State patches associated with protocol-governance proposals. |
+| `GET /api/networks/:networkId/transactions/:txHash` | Receipt of a transaction, or `null` while it is not confirmed. |
 | `POST /api/networks/:networkId/simulate` | Read-only transaction simulation through the configured node. |
 
 A read the node does not answer, because it is down or has no simulation capacity
@@ -293,7 +298,7 @@ cd ../xian-governance-web
 XIAN_RPC_URL=http://127.0.0.1:37000 npm run dev
 ```
 
-Connect the browser wallet to the same chain id and RPC URL before testing
+Set the wallet to the same chain id and RPC URL before testing
 votes or proposal creation.
 
 ## Deployment Notes
@@ -320,7 +325,7 @@ votes or proposal creation.
 - sibling `xian-js` checkout for local `@xian-tech/client`,
   `@xian-tech/provider`, and `@xian-tech/types` file dependencies
 - reachable Xian RPC node
-- Xian browser wallet for voting and proposal creation
+- Xian wallet (browser or phone) for voting and proposal creation
 
 ## Related Docs
 

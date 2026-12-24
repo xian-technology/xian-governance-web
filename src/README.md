@@ -14,7 +14,7 @@ sides use.
   entrypoint.
 - `client/` — React console: `App.tsx` shell and `router.ts` addresses,
   `views/` pages, `CreateProposal.tsx` typed proposal form over the pure
-  `proposalDraft.ts`, `styles/` design tokens and motion, `api.ts` API client, `wallet.ts` injected-wallet
+  `proposalDraft.ts`, `styles/` design tokens and motion, `api.ts` API client, `wallet.ts` wallet
   integration, `validatorVote.ts` vote submission helpers.
 - `shared/` — types and helpers used by both sides: `types.ts` normalized
   proposal / validator / patch models, `statePatchHash.ts` canonical bundle
@@ -23,7 +23,7 @@ sides use.
 ## Notes
 
 - The server is read-only for governance actions: it never holds validator
-  keys or proxies signed transactions. Signing stays in the browser wallet.
+  keys or proxies signed transactions. Signing stays in the wallet.
 - `statePatchHash.ts` must keep the exact canonical JSON ordering and hash
   format expected by the chain-side state-patch workflow; do not change it
   casually.

@@ -21,7 +21,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: 3474afd6e47e5b7e55f54368b4dbc934cc1b675f
+          ref: 6b64144b275a2b2e45720f6c3b5e98bffa53c3db
           path: xian-js
 
       - name: Checkout compiler workspace dependency

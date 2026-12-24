@@ -447,14 +447,16 @@ describe("App", () => {
           ? { proposals: body.proposals.map((proposal: object) => ({ ...proposal, viewer: viewer() })) }
           : { ...body, viewer: viewer() });
       });
+      let accounts = ["node-active"];
       const provider = {
         on() {}, removeListener() {},
         async request({ method, params }: { method: string; params?: { intent: { kwargs: Record<string, unknown> } }[] }) {
+          if (method === "xian_disconnect") accounts = [];
           if (method === "xian_getWalletInfo") {
-            return { accounts: ["node-active"], selectedAccount: "node-active", chainId: "test-chain",
+            return { accounts, selectedAccount: accounts[0], chainId: "test-chain",
               capabilities: { expectedSender: true } };
           }
-          if (method !== "xian_sendCall") return ["node-active"];
+          if (method !== "xian_sendCall") return accounts;
           const { intent } = params![0]!;
           sent(intent);
           if (intent.kwargs.vote) recorded = intent.kwargs.vote as "yes" | "no";
@@ -481,6 +483,15 @@ describe("App", () => {
       expect(screen.queryByRole("button", { name: /^Vote/ })).not.toBeInTheDocument();
       openView("Overview");
       expect(await screen.findByRole("heading", { name: "Nothing is waiting for your vote" })).toBeInTheDocument();
+    });
+
+    it("disconnects the wallet", async () => {
+      renderApp();
+      await screen.findByRole("button", { name: "active-validator" });
+      fireEvent.click(screen.getByRole("button", { name: "Disconnect wallet" }));
+
+      expect(await screen.findByRole("button", { name: "Connect wallet" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Disconnect wallet" })).not.toBeInTheDocument();
     });
 
     it("closes a vote that ended without a decision", async () => {

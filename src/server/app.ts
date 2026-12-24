@@ -105,6 +105,15 @@ export function createApiApp(
     }),
   );
 
+  app.get("/api/networks/:networkId/transactions/:txHash", asyncHandler(async (req, res) => {
+    const txHash = param(req, "txHash");
+    if (!/^[0-9A-Fa-f]{64}$/.test(txHash)) {
+      res.status(400).json({ error: "invalid transaction hash" });
+      return;
+    }
+    res.json({ receipt: await service.receipt(param(req, "networkId"), txHash) });
+  }));
+
   app.post("/api/networks/:networkId/simulate", express.text({ type: "application/json", limit: "1mb" }), asyncHandler(async (req, res) => {
     let body: unknown;
     try {

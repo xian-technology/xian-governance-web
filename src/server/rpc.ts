@@ -1,4 +1,4 @@
-import { XianClient } from "@xian-tech/client";
+import { TxNotFoundError, XianClient } from "@xian-tech/client";
 import type {
   XianEventListOptions,
   XianIndexedEvent,
@@ -7,7 +7,7 @@ import type {
 } from "@xian-tech/client";
 
 import { exactInteger, isRecord } from "../shared/format.js";
-import type { ChainStatus, NetworkConfig } from "../shared/types.js";
+import type { ChainStatus, NetworkConfig, Receipt } from "../shared/types.js";
 
 const READ_RETRY_DELAYS_MS = [250, 750];
 const UNANSWERED_MESSAGE =
@@ -42,6 +42,17 @@ export class XianReadClient {
       nodeMoniker:
         typeof nodeInfo.moniker === "string" ? nodeInfo.moniker : null
     };
+  }
+
+  /** The receipt of a transaction, or null while the chain has not confirmed it. */
+  async receipt(txHash: string): Promise<Receipt | null> {
+    try {
+      const { success, message } = await this.client.getTx(txHash);
+      return { success, message, txHash };
+    } catch (error) {
+      if (error instanceof TxNotFoundError) return null;
+      throw error;
+    }
   }
 
   async call<T = unknown>(

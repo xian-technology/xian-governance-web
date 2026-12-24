@@ -17,6 +17,7 @@ import { Rules } from "./views/Rules";
 import { ValidatorPage } from "./views/ValidatorPage";
 import { Validators } from "./views/Validators";
 import { useXianWallet } from "./wallet";
+import { setShownNetwork } from "./walletNetwork";
 
 export function App() {
   const wallet = useXianWallet();
@@ -36,6 +37,8 @@ export function App() {
     // The address alone decides the title.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
+
+  useEffect(() => setShownNetwork(networkId), [networkId]);
 
   function chooseNetwork(id: string) {
     setChosenNetwork(id);

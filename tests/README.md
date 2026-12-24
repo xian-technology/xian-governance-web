@@ -15,7 +15,7 @@ client helpers, wallet integration, and the canonical state-patch hash.
   next steps, and list order.
 - `ProposalVoteActions.test.tsx` — confirmed out-of-chi retries, current
   eligibility and chi estimates, wallet context changes, and fresh approval.
-- `wallet.test.ts`, `validatorVote.test.ts` — injected-wallet flows and vote
+- `wallet.test.ts`, `validatorVote.test.ts` — wallet flows and vote
   submission payloads.
 - `statePatchHash.test.ts` — canonical bundle hashing; guards the chain-side
   hash contract.

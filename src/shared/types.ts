@@ -35,6 +35,13 @@ export interface ChainStatus {
   nodeMoniker: string | null;
 }
 
+/** How a confirmed transaction ended. */
+export interface Receipt {
+  success: boolean;
+  message: unknown;
+  txHash: string;
+}
+
 export interface ValidatorRecord {
   account: string;
   moniker?: string | null;

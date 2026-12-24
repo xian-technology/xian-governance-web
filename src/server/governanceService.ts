@@ -29,7 +29,8 @@ import type {
   StatePatchRecord,
   ValidatorListResponse,
   ValidatorRecord,
-  VoteRecord
+  VoteRecord,
+  Receipt
 } from "../shared/types.js";
 import { whenRefused, XianReadClient } from "./rpc.js";
 import { inactiveValidators, readMembership, readValidatorRegistry } from "./validatorRegistry.js";
@@ -294,6 +295,10 @@ export class GovernanceService {
       }),
     );
     return patches.filter((patch): patch is StatePatchRecord => patch !== null);
+  }
+
+  receipt(networkId: string, txHash: string): Promise<Receipt | null> {
+    return this.clientFor(networkId).receipt(txHash);
   }
 
   async simulate(

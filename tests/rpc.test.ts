@@ -6,10 +6,13 @@ const mocks = vi.hoisted(() => ({
   getState: vi.fn(),
   abciValue: vi.fn(),
   listEvents: vi.fn(),
-  getRecentEvents: vi.fn()
+  getRecentEvents: vi.fn(),
+  getTx: vi.fn(),
+  TxNotFoundError: class extends Error {}
 }));
 
 vi.mock("@xian-tech/client", () => ({
+  TxNotFoundError: mocks.TxNotFoundError,
   XianClient: class {
     call = mocks.call;
     getStatus = mocks.getStatus;
@@ -17,6 +20,7 @@ vi.mock("@xian-tech/client", () => ({
     abciValue = mocks.abciValue;
     listEvents = mocks.listEvents;
     getRecentEvents = mocks.getRecentEvents;
+    getTx = mocks.getTx;
   }
 }));
 
@@ -53,6 +57,17 @@ describe("XianReadClient", () => {
       .mockRejectedValueOnce(new Error("Simulation capacity exceeded on this node; retry later"))
       .mockResolvedValueOnce(["one"]);
     await expect(new XianReadClient(network).call("validators", "get_active_validators")).resolves.toEqual(["one"]);
+  });
+
+  it("tells an unconfirmed transaction from an unreachable node, and leaves out the bulk of a receipt", async () => {
+    const client = new XianReadClient(network);
+    mocks.getTx
+      .mockResolvedValueOnce({ success: true, message: "None", txHash: "AB", execution: { state: [] } })
+      .mockRejectedValueOnce(new mocks.TxNotFoundError("tx (AB) not found"))
+      .mockRejectedValueOnce(new Error("node stopped"));
+    await expect(client.receipt("AB")).resolves.toEqual({ success: true, message: "None", txHash: "AB" });
+    await expect(client.receipt("AB")).resolves.toBeNull();
+    await expect(client.receipt("AB")).rejects.toThrow("node stopped");
   });
 
   it("does not report an unreadable state value as an absent one", async () => {

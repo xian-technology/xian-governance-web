@@ -1,4 +1,4 @@
-import { FileCheck2, LayoutList, Plus, Scale, Users, Vote } from "lucide-react";
+import { FileCheck2, LayoutList, LogOut, Plus, Scale, Users, Vote } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { NetworkConfig } from "../shared/types";
@@ -84,12 +84,17 @@ function Network({ networks, onNetwork }: { networks: NetworkConfig[]; onNetwork
 function WalletButton() {
   const { wallet } = useConsole();
   const nameOf = useAccountName();
-  const { account, connecting, connect } = wallet;
+  const { account, connecting, connect, disconnect } = wallet;
   if (account) {
     return (
-      <button type="button" className="button wallet" title={`${account}\nReconnect or switch account`} onClick={connect} disabled={connecting}>
-        <span className="wallet-dot" /> {nameOf(account)}
-      </button>
+      <>
+        <button type="button" className="button wallet" title={`${account}\nReconnect or switch account`} onClick={connect} disabled={connecting}>
+          <span className="wallet-dot" /> {nameOf(account)}
+        </button>
+        <button type="button" className="icon-button" aria-label="Disconnect wallet" title="Disconnect wallet" onClick={disconnect}>
+          <LogOut size={16} />
+        </button>
+      </>
     );
   }
   return (
@@ -110,7 +115,7 @@ export function SessionNotices() {
       {mismatch ? (
         <div className="notice error" role="alert">
           Your wallet is on <strong>{wallet.chainId}</strong>, but this console shows <strong>{networkChain}</strong>.
-          Switch the wallet’s network before signing.
+          Before signing, switch the wallet’s network, or disconnect the wallet and connect it again.
         </div>
       ) : null}
     </>
