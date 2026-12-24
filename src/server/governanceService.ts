@@ -546,7 +546,7 @@ export class GovernanceService {
       // `validators` proposals carry no on-chain summary; leave it empty so
       // `titleFromPayload` derives a descriptive title from type + arg.
       summary: "",
-      proposer: Array.isArray(raw.voters) ? asString(raw.voters[0]) : null,
+      proposer: asString(raw.proposer),
       status: normalizeStatus(raw.status),
       createdAt: normalizeDate(raw.created_at),
       expiresAt: normalizeDate(raw.expiry),

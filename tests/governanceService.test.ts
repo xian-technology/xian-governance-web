@@ -285,6 +285,16 @@ it.each([
   expect(proposal?.timeline?.map((event) => event.title)).toEqual([title]);
 });
 
+it("names the validator that opened a validator proposal", async () => {
+  const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
+    governanceContract: "governance", membershipContract: "validators" };
+  vi.spyOn(XianReadClient.prototype, "listEvents").mockResolvedValue([]);
+  vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
+    method === "get_vote" ? { type: "topic_vote", status: "pending", proposer: "node-1" } : []);
+  const proposal = await new GovernanceService([network]).proposal("local", "validator", 7);
+  expect(proposal?.proposer).toBe("node-1");
+});
+
 it("reads the patch and upgrade delays from the governance contract", async () => {
   const service = new GovernanceService([{ id: "local", name: "Local", rpcUrl: "http://localhost",
     governanceContract: "governance", membershipContract: "validators" }]);

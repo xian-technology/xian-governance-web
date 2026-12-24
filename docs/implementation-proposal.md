@@ -123,11 +123,11 @@ Useful contract exports:
 
 Important gap:
 
-- `validators.votes:<proposal_id>` stores aggregate counts and a `voters`
-  list, but not each voter's yes/no choice.
+- `validators.votes:<proposal_id>` stores the proposer and aggregate counts, but
+  not who voted or how.
 - To show "what each validator voted" for validator-governance proposals, the
-  site needs either transaction-history reconstruction from BDS or a small
-  contract/API improvement.
+  site reads `get_vote_records(proposal_id)`, which answers from
+  `validators.vote_records`.
 
 ## Product Shape
 
