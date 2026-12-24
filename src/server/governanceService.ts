@@ -720,27 +720,10 @@ function historyEventTitle(
 ): string {
   const proposalId = maybeNumber(data.proposal_id);
   const suffix = proposalId == null ? "" : ` #${proposalId}`;
-  switch (eventName) {
-    case "ProposalSubmitted":
-    case "ValidatorProposalSubmitted":
-      return `Submitted${suffix}`;
-    case "ProposalVoted":
-    case "ValidatorProposalVoted":
-      return `Vote cast${suffix}`;
-    case "ProposalApproved":
-    case "ValidatorProposalApproved":
-      return `Approved${suffix}`;
-    case "ValidatorProposalRejected":
-      return `Rejected${suffix}`;
-    case "ValidatorProposalExpired":
-      return `Expired${suffix}`;
-    case "ProposalExecuted":
-      return `Executed${suffix}`;
-    case "StatePatchScheduled":
-      return `State patch scheduled${suffix}`;
-    default:
-      return eventName.replace(/([a-z])([A-Z])/g, "$1 $2") + suffix;
-  }
+  // "ValidatorProposalApproved" reads "Approved", "StatePatchScheduled" reads "State patch scheduled".
+  const change = eventName.replace(/^(Validator)?Proposal/, "");
+  if (change === "Voted") return `Vote cast${suffix}`;
+  return change.replace(/\B[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`) + suffix;
 }
 
 function eventActor(

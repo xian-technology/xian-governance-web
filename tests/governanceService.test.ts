@@ -258,18 +258,31 @@ it.each(["scheduled", "refused", "cancelled", "applied", "made-up"])(
   },
 );
 
-it("shows the approval of a protocol change in the proposal's timeline", async () => {
+it.each([
+  ["protocol", "ProposalSubmitted", "Submitted #7"],
+  ["protocol", "ProposalVoted", "Vote cast #7"],
+  ["protocol", "ProposalApproved", "Approved #7"],
+  ["protocol", "ProposalExecuted", "Executed #7"],
+  ["protocol", "StatePatchScheduled", "State patch scheduled #7"],
+  ["protocol", "ProtocolChangeApproved", "Protocol change approved #7"],
+  ["validator", "ValidatorProposalSubmitted", "Submitted #7"],
+  ["validator", "ValidatorProposalVoted", "Vote cast #7"],
+  ["validator", "ValidatorProposalApproved", "Approved #7"],
+  ["validator", "ValidatorProposalRejected", "Rejected #7"],
+  ["validator", "ValidatorProposalExpired", "Expired #7"]
+] as const)("words the %s event %s in the proposal's timeline", async (layer, name, title) => {
   const network = { id: "local", name: "Local", rpcUrl: "http://localhost",
     governanceContract: "governance", membershipContract: "validators" };
   vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue([]);
   vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
-    method === "get_proposal" ? { kind: "protocol_cancel", status: "applied", protocol: 2 } : []);
+    method === "get_proposal" ? { kind: "protocol_cancel", status: "applied", protocol: 2 }
+      : method === "get_vote" ? { type: "topic_vote", status: "approved" } : []);
   vi.spyOn(XianReadClient.prototype, "listEvents").mockImplementation(async (_contract, event) =>
-    event === "ProtocolChangeApproved"
-      ? [{ contract: "governance", event, data: { proposal_id: 7, kind: "protocol_cancel" } }] as never
+    event === name
+      ? [{ contract: "governance", event, data: { proposal_id: 7 } }] as never
       : []);
-  const proposal = await new GovernanceService([network]).proposal("local", "protocol", 7);
-  expect(proposal?.timeline?.map((event) => event.title)).toEqual(["Protocol Change Approved #7"]);
+  const proposal = await new GovernanceService([network]).proposal("local", layer, 7);
+  expect(proposal?.timeline?.map((event) => event.title)).toEqual([title]);
 });
 
 it("reads the patch and upgrade delays from the governance contract", async () => {
