@@ -13,26 +13,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout xian-governance-web
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: xian-governance-web
 
       - name: Checkout xian-js
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
           ref: 112575861818bc8d1af925f21765945a16bba7af
           path: xian-js
 
       - name: Checkout compiler workspace dependency
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
           ref: 21601b0e4d10ba1b7dbf626153bea0a7f33771f4
           path: xian-contracting
 
       - name: Checkout workspace reporting tools
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-meta
           ref: 082494ae87da5d0abbd96602b06a218345429bc1
@@ -42,7 +42,7 @@ jobs:
         run: python3 xian-meta/scripts/report_workspace_shas.py --workspace-root .
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: "24"
           cache: npm
