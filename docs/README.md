@@ -1,16 +1,16 @@
 # Docs
 
-This folder contains repo-local notes for `xian-governance-web`.
+## Purpose
 
-## Files
+Design notes and maintenance guides for people who work on `xian-governance-web`. User documentation is on
+[docs.xian.technology](https://docs.xian.technology).
 
-- `ARCHITECTURE.md`: current component boundaries, dependency direction, and
-  runtime flow.
-- `BACKLOG.md`: repo-local follow-ups.
-- `implementation-proposal.md`: the original design proposal for the
-  governance console; useful for the intent behind the current structure.
+## Contents
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — components and dependency direction
+- [BACKLOG.md](BACKLOG.md) — open work and follow-ups
+- [implementation-proposal.md](implementation-proposal.md) — the original design proposal, useful for the intent behind the structure
 
 ## Notes
 
-- The root [`README.md`](../README.md) is the current-state reference for
-  capabilities and configuration; treat this folder as background material.
+- The root [README](../README.md) describes current features and settings.
