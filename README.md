@@ -91,7 +91,9 @@ votes, and the [rules for state-patch hashes](docs/ARCHITECTURE.md#state-patch-h
 
 ## Configuration
 
-Copy `.env.example` to `.env` when the defaults are not enough.
+Copy `.env.example` to `.env` when the defaults are not enough. A variable set in the shell
+wins over the file, an empty one means its default, and the server does not start with a
+port or URL it cannot use.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
