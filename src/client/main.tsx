@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { typeCommasAsPoints } from "@xian-tech/client";
 import { enableWalletConnect } from "@xian-tech/web-kit";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -15,6 +16,8 @@ enableWalletConnect({
   network: shownNetwork,
   walletUrl: "https://docs.xian.technology/tools/xian-wallet-browser"
 });
+
+typeCommasAsPoints(document);
 
 const root = document.getElementById("root");
 if (!root) {

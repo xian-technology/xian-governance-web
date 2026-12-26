@@ -1,4 +1,4 @@
-import { fixed, parseContractJson } from "@xian-tech/client";
+import { fixed, NO_COMMAS, parseContractJson } from "@xian-tech/client";
 
 // Typed schema + argument builder for `validators.propose_vote`.
 //
@@ -260,6 +260,7 @@ function coerceField(field: FieldSpec, rawValue: string): unknown {
   }
   switch (field.kind) {
     case "amount": {
+      if (value.includes(",")) throw new Error(`${field.label}: ${NO_COMMAS}`);
       const amount = fixed(value);
       if (amount.__fixed__ === "0" || amount.__fixed__.startsWith("-")) {
         throw new Error(`${field.label} must be positive`);

@@ -190,11 +190,11 @@ interface InputProps {
   placeholder?: string;
 }
 
-function TextField({ label, value, onChange, placeholder, wide = false }: InputProps & { wide?: boolean }) {
+function TextField({ label, value, onChange, placeholder, wide = false, decimal = false }: InputProps & { wide?: boolean; decimal?: boolean }) {
   return (
     <label className={wide ? "wide" : undefined}>
       <span>{label}</span>
-      <input value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+      <input value={value} inputMode={decimal ? "decimal" : undefined} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }
@@ -215,7 +215,7 @@ function TypedField({ field, value, onChange }: { field: FieldSpec; value: strin
   const choices = field.options ?? CHOICES[field.kind];
   if (!choices) {
     const wide = field.kind === "text" || field.kind === "account";
-    return <TextField label={label} value={value} onChange={onChange} placeholder={field.hint} wide={wide} />;
+    return <TextField label={label} value={value} onChange={onChange} placeholder={field.hint} wide={wide} decimal={field.kind === "amount"} />;
   }
   return (
     <label>

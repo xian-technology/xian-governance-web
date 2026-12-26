@@ -51,6 +51,11 @@ describe("validator vote arg builder", () => {
     expect(() => buildValidatorArg(spec, { fee: "0" }, "")).toThrow(/positive/);
   });
 
+  it("asks for a point when a fee has a comma", () => {
+    const spec = getVoteTypeSpec("change_registration_fee")!;
+    expect(() => buildValidatorArg(spec, { fee: "1,000" }, "")).toThrow("Use a point for decimals, like 1.5, and no commas.");
+  });
+
   it("rejects non-positive update_policy fields that must be positive", () => {
     const spec = getVoteTypeSpec("update_policy")!;
     expect(() => buildValidatorArg(spec, { max_validators: "0" }, "")).toThrow(
