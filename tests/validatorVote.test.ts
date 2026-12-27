@@ -133,26 +133,6 @@ describe("validator vote arg builder", () => {
       /non-negative numbers/,
     );
 
-    const dao = getVoteTypeSpec("dao_payout")!;
-    expect(() =>
-      buildValidatorArg(dao, {}, '{"amount":1000,"to":"recipient"}'),
-    ).toThrow(/contract name/i);
-    expect(
-      buildValidatorArg(
-        dao,
-        {},
-        '{"contract_name":"currency","amount":1000,"to":"recipient"}',
-      ),
-    ).toEqual({ contract_name: "currency", amount: 1000, to: "recipient" });
-
-    for (const to of ["<account>", "two words"]) {
-      expect(() => buildValidatorArg(dao, {}, JSON.stringify({ contract_name: "currency", amount: 1000, to })))
-        .toThrow("DAO recipient must be an account or contract name");
-    }
-    expect(() => buildValidatorArg(dao, {}, dao.rawPlaceholder!)).toThrow(/recipient/);
-
-    expect(() => buildValidatorArg(dao, {}, '{"contract_name":"currency","amount":0,"to":"recipient"}'))
-      .toThrow("DAO amount must be a positive number");
     const rewardSplit = getVoteTypeSpec("reward_change")!;
     for (const wrong of ["{}", "[1]", "[1,0,0,0,0]"]) {
       expect(() => buildValidatorArg(rewardSplit, {}, wrong)).toThrow("Reward split must contain exactly four values");
@@ -242,10 +222,28 @@ describe("validator vote arg builder", () => {
   });
 });
 
+it("refuses a payout without a token, a positive amount and a possible recipient", () => {
+  const dao = getVoteTypeSpec("dao_payout")!;
+  const build = (values: Record<string, string>) =>
+    () => buildValidatorArg(dao, { contract_name: "currency", amount: "1000", to: "con_pay", ...values }, "");
+  expect(build({})()).toEqual({ contract_name: "currency", amount: { __fixed__: "1000" }, to: "con_pay" });
+  expect(build({ to: "AB".repeat(32) })()).toMatchObject({ to: "ab".repeat(32) });
+  expect(build({ contract_name: "" })).toThrow("Token is required");
+  expect(build({ contract_name: "Con Usd" })).toThrow("Token must be the name of a contract");
+  expect(build({ contract_name: "a".repeat(30) + "-" })).toThrow("Token must be the name of a contract");
+  expect(build({ amount: "0" })).toThrow("Amount must be positive");
+  expect(build({ amount: "1,5" })).toThrow(/Amount/);
+  expect(build({ to: "" })).toThrow("Recipient is required");
+  expect(build({ to: "dao" })).toThrow("The treasury can't pay itself");
+  for (const to of ["<account>", "two words", "0xab", "1".repeat(63), "Con_pay"]) {
+    expect(build({ to })).toThrow("Recipient must be an address of 64 characters or the name of a contract");
+  }
+});
+
 it("keeps fractional DAO and registration fees exact and checks the final reward unit", () => {
   const amount = "9007199254740993.123456789012345678901234567891";
-  const dao = buildValidatorArg(getVoteTypeSpec("dao_payout")!, {},
-    `{"contract_name":"currency","amount":${amount},"to":"recipient"}`);
+  const dao = buildValidatorArg(getVoteTypeSpec("dao_payout")!,
+    { contract_name: "currency", amount, to: "recipient" }, "");
   expect(dao).toEqual({ contract_name: "currency", amount: { __fixed__: amount }, to: "recipient" });
   expect(buildValidatorArg(getVoteTypeSpec("change_registration_fee")!, { fee: ".25" }, ""))
     .toEqual({ __fixed__: "0.25" });

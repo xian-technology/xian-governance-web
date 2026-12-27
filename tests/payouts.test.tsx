@@ -427,3 +427,105 @@ describe("the treasury page", () => {
     expect(screen.queryByText(/seven days/)).not.toBeInTheDocument();
   });
 });
+
+describe("proposing a payout", () => {
+  const field = (name: RegExp) => screen.getByRole("textbox", { name });
+  const submit = () => screen.getByRole("button", { name: "Submit with wallet" });
+
+  async function draft(amount: string, to: string) {
+    open("/new");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Vote type" }), { target: { value: "dao_payout" } });
+    await screen.findByRole("option", { name: "XIAN" });
+    fireEvent.change(field(/Amount/), { target: { value: amount } });
+    fireEvent.change(field(/Recipient/), { target: { value: to } });
+  }
+
+  it("builds the call from token, amount and recipient, and shows the share of the treasury", async () => {
+    await draft("1250000.5", ALICE);
+    expect(await screen.findByText(/That is 12.5% of the XIAN in the treasury \(10 000 000\)/)).toBeInTheDocument();
+    expect(screen.getByText(/can run seven days after its approval/)).toBeInTheDocument();
+    await waitFor(() => expect(submit()).toBeEnabled());
+    expect(JSON.parse(document.querySelector(".proposal-review > pre")!.textContent!)).toEqual({
+      contract: "validators", function: "propose_vote",
+      kwargs: { type_of_vote: "dao_payout", arg: { contract_name: "currency", amount: { __fixed__: "1250000.5" }, to: ALICE } }
+    });
+  });
+
+  it("does not mention a wait on a network that pays at once", async () => {
+    treasury.waits = false;
+    await draft("5", ALICE);
+    expect(await screen.findByText(/runs as soon as the vote is approved/)).toBeInTheDocument();
+    expect(screen.queryByText(/seven days/)).not.toBeInTheDocument();
+  });
+
+  it("warns about more than the treasury holds", async () => {
+    await draft("10000000.1", ALICE);
+    expect(await screen.findByText(/The treasury holds only 10 000 000 XIAN. The payout would wait until/)).toBeInTheDocument();
+    fireEvent.change(field(/Amount/), { target: { value: "10000000" } });
+    expect(await screen.findByText(/That is 100% of the XIAN/)).toBeInTheDocument();
+  });
+
+  it("says that too large a payout fails where nothing waits", async () => {
+    treasury.waits = false;
+    await draft("10000000.1", ALICE);
+    expect(await screen.findByText(/The treasury holds only 10 000 000 XIAN. The payout would fail/)).toBeInTheDocument();
+  });
+
+  it("waits for the check of the recipient before anything can be signed", async () => {
+    let finish!: () => void;
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (String(input).includes("/recipients/")) await new Promise<void>((resolve) => { finish = resolve; });
+      return original(input, init);
+    });
+    await draft("5", ALICE);
+    expect(await screen.findByText(/Checking the recipient/)).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    finish();
+    await waitFor(() => expect(submit()).toBeEnabled());
+  });
+
+  it.each([
+    [{ kind: "account", known: false }, ALICE, /No account is known at this address/, true],
+    [{ kind: "contract", known: false }, "con_later", /Nobody has deployed con_later yet. Whoever does gets the payout/, true],
+    [{ kind: "contract", known: false }, "alice", /No contract is called alice/, false],
+    ["unavailable", ALICE, /The recipient could not be checked/, true]
+  ] as const)("judges a recipient the node does not know (%j, %s)", async (check, to, message, allowed) => {
+    recipient = check as typeof recipient;
+    await draft("5", to);
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    if (allowed) await waitFor(() => expect(submit()).toBeEnabled());
+    else expect(submit()).toBeDisabled();
+  });
+
+  it.each([
+    ["0x" + "a".repeat(64)], ["Alice"], ["a".repeat(30) + " " + "a".repeat(34)], ["1".repeat(63)], ["dao"]
+  ])("refuses %s as a recipient", async (to) => {
+    await draft("5", to);
+    expect(await screen.findByText(/Recipient must be|can't pay itself/)).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+  });
+
+  it("writes an address in its one canonical spelling", async () => {
+    await draft("5", ` ${ALICE.toUpperCase()} `);
+    await waitFor(() => expect(document.querySelector(".proposal-review > pre")).toHaveTextContent(ALICE));
+  });
+
+  it("warns voters about a recipient that no form of this site would have allowed", async () => {
+    payouts = [payout({ to: ALICE.toUpperCase() })];
+    overrides[1] = { status: "pending", payout: null, expiresAt: "2099-01-01T00:00:00Z" };
+    open("/proposals/validator/1");
+    expect(await screen.findByText(/neither an address nor the name of a contract/)).toBeInTheDocument();
+  });
+
+  it("takes a token that the list does not have", async () => {
+    await draft("5", ALICE);
+    fireEvent.change(screen.getByRole("combobox", { name: /Token/ }), { target: { value: "" } });
+    // A name that begins like a token of the list must not end the typing.
+    fireEvent.change(field(/Contract of the token/), { target: { value: "currency" } });
+    fireEvent.change(field(/Contract of the token/), { target: { value: "con_other" } });
+    expect(screen.getByRole("combobox", { name: /Token/ })).toHaveValue("");
+    expect(await screen.findByText(/What the treasury holds of con_other can't be read/)).toBeInTheDocument();
+    expect(document.querySelector(".proposal-review > pre")).toHaveTextContent('"contract_name": "con_other"');
+  });
+});

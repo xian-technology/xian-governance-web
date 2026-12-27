@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
 
+import { NATIVE_TOKEN, tokenName } from "../shared/format";
+import { useTreasury } from "./console";
 import { adoptBundle, type ActivationWindow, type ProposalDraft, type Template } from "./proposalDraft";
 import { getVoteTypeSpec, VOTE_TYPE_SPECS, type FieldSpec, type VoteTypeSpec } from "./validatorVote";
 
@@ -101,7 +103,9 @@ function ProtocolCancelFields({ draft, onChange }: FieldsProps) {
 function ValidatorVoteFields({ draft, onChange }: FieldsProps) {
   const spec = getVoteTypeSpec(draft.voteType)!;
   function selectVoteType(voteType: string) {
-    onChange({ voteType, fieldValues: {}, rawArgJson: getVoteTypeSpec(voteType)?.rawPlaceholder ?? "" });
+    const fields = typedFields(getVoteTypeSpec(voteType)!);
+    const fieldValues = Object.fromEntries(fields.map(({ name, initial = "" }) => [name, initial]));
+    onChange({ voteType, fieldValues, rawArgJson: getVoteTypeSpec(voteType)?.rawPlaceholder ?? "" });
   }
   return (
     <>
@@ -129,7 +133,7 @@ function ValidatorVoteFields({ draft, onChange }: FieldsProps) {
         />
       ) : null}
       {spec.dangerous ? (
-        <p className="hint warn wide">Changes the validator set, policy, or treasury on approval.</p>
+        <p className="hint warn wide">Changes the validator set or policy on approval.</p>
       ) : null}
     </>
   );
@@ -208,13 +212,37 @@ function JsonField({ label, value, onChange, placeholder }: InputProps) {
   );
 }
 
+/** A choice of what the treasury holds, and a text field for a token that is not in the list. */
+function TokenField({ label, value, onChange }: InputProps) {
+  const holdings = useTreasury().data?.holdings ?? [];
+  const [other, setOther] = useState(false);
+  const tokens = [...new Set([NATIVE_TOKEN, ...holdings.map(({ token }) => token)])];
+  function choose(token: string) {
+    setOther(token === "");
+    onChange(token);
+  }
+  return (
+    <>
+      <label>
+        <span>{label}</span>
+        <select value={other ? "" : value} onChange={(event) => choose(event.target.value)}>
+          {tokens.map((token) => <option key={token} value={token}>{tokenName(token)}</option>)}
+          <option value="">Another token</option>
+        </select>
+      </label>
+      {other ? <TextField label="Contract of the token" value={value} onChange={onChange} placeholder="con_token" /> : null}
+    </>
+  );
+}
+
 const CHOICES: Partial<Record<FieldSpec["kind"], string[]>> = { bool: ["true", "false"] };
 
 function TypedField({ field, value, onChange }: { field: FieldSpec; value: string; onChange: (value: string) => void }) {
   const label = <>{field.label}{field.required ? <span className="req"> *</span> : null}</>;
+  if (field.kind === "token") return <TokenField label={label} value={value} onChange={onChange} />;
   const choices = field.options ?? CHOICES[field.kind];
   if (!choices) {
-    const wide = field.kind === "text" || field.kind === "account";
+    const wide = ["text", "account", "recipient"].includes(field.kind);
     return <TextField label={label} value={value} onChange={onChange} placeholder={field.hint} wide={wide} decimal={field.kind === "amount"} />;
   }
   return (

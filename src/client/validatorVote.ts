@@ -1,4 +1,7 @@
-import { fixed, NO_COMMAS, parseContractJson } from "@xian-tech/client";
+import { fixed, NO_COMMAS, normalizeXianRecipient, parseContractJson } from "@xian-tech/client";
+
+import { amountUnits } from "../shared/amounts";
+import { amountValue, CONTRACT_NAME, CONTRACT_OR_ACCOUNT, NATIVE_TOKEN } from "../shared/format";
 
 // Typed schema + argument builder for `validators.propose_vote`.
 //
@@ -7,7 +10,7 @@ import { fixed, NO_COMMAS, parseContractJson } from "@xian-tech/client";
 // validate locally before a wallet signature, instead of forcing operators to
 // hand-write raw JSON that only fails once it reverts on chain.
 
-export type FieldKind = "account" | "amount" | "int" | "bps" | "text" | "bool" | "enum";
+export type FieldKind = "account" | "amount" | "int" | "bps" | "text" | "bool" | "enum" | "token" | "recipient";
 
 export interface FieldSpec {
   name: string;
@@ -18,6 +21,8 @@ export interface FieldSpec {
   options?: string[];
   min?: number;
   max?: number;
+  /** Filled in when the vote type is chosen. */
+  initial?: string;
 }
 
 export type VoteArgShape = "account" | "scalar" | "fields" | "raw";
@@ -187,11 +192,14 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
   },
   {
     value: "dao_payout",
-    label: "DAO payout",
-    description: "Transfer funds out of the DAO.",
-    dangerous: true,
-    shape: "raw",
-    rawPlaceholder: '{"contract_name": "currency", "amount": 1000, "to": "<account>"}'
+    label: "Treasury payout",
+    description: "Pay tokens from the treasury to an account or a contract.",
+    shape: "fields",
+    fields: [
+      { name: "contract_name", label: "Token", kind: "token", required: true, initial: NATIVE_TOKEN },
+      { name: "amount", label: "Amount", kind: "amount", required: true },
+      { name: "to", label: "Recipient", kind: "recipient", required: true, hint: "Address of an account, or name of a contract" }
+    ]
   },
   {
     value: "chi_cost_change",
@@ -230,12 +238,7 @@ export function buildValidatorArg(
     RAW_ARGUMENT_CHECKS[spec.value]?.(arg);
     return arg;
   }
-  if (spec.shape === "account") {
-    return coerceField(spec.scalar!, values[spec.scalar!.name] ?? "");
-  }
-  if (spec.shape === "scalar") {
-    return coerceField(spec.scalar!, values[spec.scalar!.name] ?? "");
-  }
+  if (spec.scalar) return coerceField(spec.scalar, values[spec.scalar.name] ?? "");
   const arg: Record<string, unknown> = {};
   for (const field of spec.fields ?? []) {
     const raw = (values[field.name] ?? "").trim();
@@ -253,46 +256,54 @@ export function buildValidatorArg(
   return arg;
 }
 
+type FieldParser = (value: string, field: FieldSpec) => unknown;
+
+const FIELD_PARSERS: Record<FieldKind, FieldParser> = {
+  text: (value) => value,
+  amount: parseAmount,
+  int: parseInteger,
+  bps: (value, field) => parseInteger(value, { min: 0, max: 10000, ...field }),
+  bool: (value, { label }) => {
+    if (value !== "true" && value !== "false") throw new Error(`${label} must be true or false`);
+    return value === "true";
+  },
+  enum: (value, { label, options }) => {
+    if (options && !options.includes(value)) throw new Error(`${label} must be one of ${options.join(", ")}`);
+    return value;
+  },
+  account: (value, { label }) => {
+    if (value.length < 3) throw new Error(`${label} looks too short`);
+    return value;
+  },
+  token: (value, { label }) => {
+    if (!CONTRACT_NAME.test(value)) throw new Error(`${label} must be the name of a contract`);
+    return value;
+  },
+  recipient: requireRecipient
+};
+
 function coerceField(field: FieldSpec, rawValue: string): unknown {
   const value = rawValue.trim();
   if (value === "" && field.required) {
     throw new Error(`${field.label} is required`);
   }
-  switch (field.kind) {
-    case "amount": {
-      if (value.includes(",")) throw new Error(`${field.label}: ${NO_COMMAS}`);
-      const amount = fixed(value);
-      if (amount.__fixed__ === "0" || amount.__fixed__.startsWith("-")) {
-        throw new Error(`${field.label} must be positive`);
-      }
-      return amount;
-    }
-    case "int":
-    case "bps": {
-      if (!/^-?\d+$/.test(value)) throw new Error(`${field.label} must be an integer`);
-      const integer = BigInt(value);
-      validateRange(field.kind === "bps" ? { min: 0, max: 10000, ...field } : field, integer);
-      return parseContractJson(integer.toString());
-    }
-    case "bool":
-      if (value !== "true" && value !== "false") {
-        throw new Error(`${field.label} must be true or false`);
-      }
-      return value === "true";
-    case "enum":
-      if (field.options && !field.options.includes(value)) {
-        throw new Error(`${field.label} must be one of ${field.options.join(", ")}`);
-      }
-      return value;
-    case "account":
-      if (value.length < 3) {
-        throw new Error(`${field.label} looks too short`);
-      }
-      return value;
-    case "text":
-    default:
-      return value;
+  return FIELD_PARSERS[field.kind](value, field);
+}
+
+function parseAmount(value: string, { label }: FieldSpec): unknown {
+  if (value.includes(",")) throw new Error(`${label}: ${NO_COMMAS}`);
+  const amount = fixed(value);
+  if (amount.__fixed__ === "0" || amount.__fixed__.startsWith("-")) {
+    throw new Error(`${label} must be positive`);
   }
+  return amount;
+}
+
+function parseInteger(value: string, field: FieldSpec): unknown {
+  if (!/^-?\d+$/.test(value)) throw new Error(`${field.label} must be an integer`);
+  const integer = BigInt(value);
+  validateRange(field, integer);
+  return parseContractJson(integer.toString());
 }
 
 function validateRange(field: FieldSpec, value: bigint): void {
@@ -327,26 +338,15 @@ function parseJson(value: string): unknown {
   }
 }
 
-const UNIT = 10n ** 30n;
-
 function voteInteger(value: unknown): bigint | null {
   if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value);
   if (isPlainRecord(value) && typeof value.__big_int__ === "string") return BigInt(value.__big_int__);
   return null;
 }
 
-function voteAmount(value: unknown): bigint | null {
-  const integer = voteInteger(value);
-  if (integer !== null) return integer * UNIT;
-  if (!isPlainRecord(value) || typeof value.__fixed__ !== "string") return null;
-  const [whole, fraction = ""] = value.__fixed__.split(".");
-  return BigInt(whole + fraction.padEnd(30, "0"));
-}
-
 /** Arguments typed as JSON that the chain would refuse, or accept and lose. */
 const RAW_ARGUMENT_CHECKS: Partial<Record<string, (arg: unknown) => void>> = {
   reward_change: requireRewardSplit,
-  dao_payout: requireDaoPayout,
   chi_cost_change: requireChiCost,
   change_types: requireVoteTypes
 };
@@ -355,32 +355,23 @@ function requireRewardSplit(arg: unknown): void {
   if (!Array.isArray(arg) || arg.length !== 4) {
     throw new Error("Reward split must contain exactly four values");
   }
-  const amounts = arg.map(voteAmount);
+  const amounts = arg.map((ratio) => amountUnits(amountValue(ratio)));
   if (!amounts.every((amount): amount is bigint => amount !== null && amount >= 0n)) {
     throw new Error("Reward split values must be non-negative numbers");
   }
-  if (amounts.reduce((sum, amount) => sum + amount, 0n) !== UNIT) {
+  if (amounts.reduce((sum, amount) => sum + amount, 0n) !== amountUnits(1)) {
     throw new Error("Reward split values must sum to 1");
   }
 }
 
-function requireDaoPayout(arg: unknown): void {
-  if (!isPlainRecord(arg)) {
-    throw new Error("DAO payout must be an object");
+/** The chain accepts any text as a recipient, and a payout to an unowned name is lost. */
+function requireRecipient(value: string): string {
+  const to = normalizeXianRecipient(value);
+  if (to === "dao") throw new Error("The treasury can't pay itself");
+  if (!CONTRACT_OR_ACCOUNT.test(to)) {
+    throw new Error("Recipient must be an address of 64 characters or the name of a contract");
   }
-  const allowedKeys = new Set(["contract_name", "amount", "to"]);
-  if (Object.keys(arg).some((key) => !allowedKeys.has(key))) {
-    throw new Error("DAO payout contains an unexpected field");
-  }
-  requireNonEmptyString(arg.contract_name, "Contract name");
-  requireNonEmptyString(arg.to, "DAO recipient");
-  // The chain accepts any text here, and a payout to an unowned name is lost.
-  if (/[<>\s]/.test(String(arg.to))) {
-    throw new Error("DAO recipient must be an account or contract name");
-  }
-  if ((voteAmount(arg.amount) ?? 0n) <= 0n) {
-    throw new Error("DAO amount must be a positive number");
-  }
+  return to;
 }
 
 function requireChiCost(arg: unknown): void {

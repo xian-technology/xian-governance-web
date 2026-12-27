@@ -5,6 +5,8 @@ import { useState } from "react";
 import { simulate } from "./api";
 import { CopyButton, PageHeader, SendingProblem } from "./components";
 import { useConsole, useRefreshProposals } from "./console";
+import { PayoutNotes, payoutRequest, PayoutTiming, usePayoutNotes } from "./PayoutChecks";
+import type { PayoutNote } from "./payouts";
 import { formatAmount } from "./present";
 import {
   activationWindow, EMPTY_DRAFT, previewCall,
@@ -41,7 +43,7 @@ export function CreateProposal() {
             <ProposalFields draft={draft} activation={activation} onChange={update} />
           </fieldset>
         </div>
-        <Review preview={preview} />
+        <Review preview={preview} isPayout={draft.template === "validator_vote" && draft.voteType === "dao_payout"} />
       </div>
     </>
   );
@@ -64,7 +66,8 @@ function TemplatePicker({ chosen, onChoose }: { chosen: Template; onChoose: (tem
   );
 }
 
-function Review({ preview: { call, problem } }: { preview: CallPreview }) {
+function Review({ preview, isPayout }: { preview: CallPreview; isPayout: boolean }) {
+  const { call, problem, notes } = useCheckedPreview(preview, isPayout);
   const simulation = useSimulation(call);
   const submission = useSubmission(call);
   const blocked = !call || simulation.running || submission.signing;
@@ -77,6 +80,7 @@ function Review({ preview: { call, problem } }: { preview: CallPreview }) {
       {call
         ? <pre>{JSON.stringify(call, null, 2)}</pre>
         : <p className="todo"><strong>Still to do</strong> {problem}</p>}
+      {isPayout ? <div className="payout-notes"><PayoutNotes notes={notes} /><PayoutTiming /></div> : null}
       <div className="review-actions">
         <button type="button" className="button" onClick={simulation.run} disabled={blocked}>
           {simulation.running ? "Simulating…" : "Simulate"}
@@ -85,14 +89,26 @@ function Review({ preview: { call, problem } }: { preview: CallPreview }) {
           Submit with wallet
         </button>
       </div>
-      {submission.signing ? (
-        <p className="waiting-line" role="status">Approve the proposal in your wallet, then wait for its block.</p>
-      ) : null}
       {simulation.outcome ? <SimulationNotice outcome={simulation.outcome} /> : null}
-      {submission.error ? <SendingProblem error={submission.error} /> : null}
+      <SubmissionState {...submission} />
       <p className="hint">Your wallet signs and sends this call. The console never holds keys.</p>
     </section>
   );
+}
+
+function SubmissionState({ signing, error }: { signing: boolean; error: unknown }) {
+  if (signing) {
+    return <p className="waiting-line" role="status">Approve the proposal in your wallet, then wait for its block.</p>;
+  }
+  return error ? <SendingProblem error={error} /> : null;
+}
+
+/** A payment is only offered for signing once its recipient is checked and can receive it. */
+function useCheckedPreview(preview: CallPreview, isPayout: boolean): CallPreview & { notes: PayoutNote[] } {
+  const notes = usePayoutNotes(isPayout ? payoutRequest(preview.call?.kwargs.arg) : null);
+  if (!notes) return { call: null, problem: "Checking the recipient.", notes: [] };
+  const refusal = notes.find(({ refused }) => refused);
+  return refusal ? { call: null, problem: refusal.text, notes: [] } : { ...preview, notes };
 }
 
 type SimulationOutcome = { result: Record<string, unknown> } | { error: string };
