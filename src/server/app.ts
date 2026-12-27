@@ -158,8 +158,33 @@ function queryAccount(req: express.Request): string | null {
   return null;
 }
 
+/**
+ * The browser runs only the site's own scripts, and no other page can put the
+ * site into a frame and have people press its buttons unseen. A phone wallet is
+ * reached through the servers of WalletConnect, which also needs its frame.
+ */
+const PAGE_HEADERS = {
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "connect-src 'self' https://*.walletconnect.org https://*.walletconnect.com wss://*.walletconnect.org wss://*.walletconnect.com",
+    "frame-src https://verify.walletconnect.org https://verify.walletconnect.com",
+    "img-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-ancestors 'none'"
+  ].join("; "),
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin"
+};
+
 export async function attachFrontend(app: express.Express): Promise<void> {
   if (process.env.NODE_ENV === "production") {
+    app.disable("x-powered-by");
+    app.use((_req, res, next) => {
+      res.set(PAGE_HEADERS);
+      next();
+    });
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const clientDir = path.resolve(__dirname, "../client");
     const indexFile = path.join(clientDir, "index.html");

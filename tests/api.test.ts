@@ -1,7 +1,7 @@
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 
-import { createApiApp } from "../src/server/app";
+import { attachFrontend, createApiApp } from "../src/server/app";
 import type { GovernanceService } from "../src/server/governanceService";
 
 const network = {
@@ -202,4 +202,19 @@ it("preflights user-authored JSON without rounding nested contract numbers", asy
     ]));
   await request(app).post("/api/networks/local/simulate").type("application/json")
     .send('{"kwargs":{"value":1e-31}}').expect(400);
+});
+
+it("the site cannot be framed, and runs only its own scripts", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  const app = createApiApp({} as GovernanceService);
+  await attachFrontend(app);
+  vi.unstubAllEnvs();
+  const { headers } = await request(app).get("/main.tsx"); // Any file of the client.
+  const policy = headers["content-security-policy"];
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).not.toContain("script-src");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+  expect(headers["referrer-policy"]).toBe("strict-origin");
+  expect(headers).not.toHaveProperty("x-powered-by");
 });
