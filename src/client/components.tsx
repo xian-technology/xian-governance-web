@@ -1,3 +1,4 @@
+import { failureNotice } from "@xian-tech/web-kit";
 import { ArrowUpRight, Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -20,6 +21,16 @@ const STATUS_TONES: Record<string, Tone> = {
 
 export function Status({ status, children }: { status: string; children: ReactNode }) {
   return <span className={`status ${STATUS_TONES[status] ?? "quiet"}`}>{children}</span>;
+}
+
+/** Why a transaction did not succeed, or that nobody knows yet whether it ran. */
+export function SendingProblem({ error }: { error: unknown }) {
+  const { kind, title, message } = failureNotice(error, "");
+  return (
+    <div className={kind === "error" ? "notice error" : "notice"} role="alert">
+      {title ? <><strong>{title}.</strong> </> : null}{message}
+    </div>
+  );
 }
 
 export function PageHeader({

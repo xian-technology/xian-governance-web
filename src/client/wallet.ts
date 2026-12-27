@@ -1,5 +1,7 @@
 import {
-  sendCallFailureMessage,
+  assertSendCallSucceeded,
+  sendingFailure,
+  UnconfirmedError,
   useXianWallet,
   type CallIntent,
   type SendCallResult,
@@ -105,24 +107,28 @@ type SigningContext = Required<Pick<CallIntent, "chainId" | "expectedSender">>;
 /**
  * Submit a governance call through the injected wallet and fail unless the
  * transaction executed successfully in a committed block. The provider resolves
- * (rather than rejects) on CheckTx rejection and on failed execution.
+ * (rather than rejects) on CheckTx rejection and on failed execution. An
+ * UnconfirmedError means that the transaction may still have run.
  */
 export async function sendGovernanceCall(
   wallet: InjectedXianWallet,
   intent: CallIntent & SigningContext,
 ): Promise<SendCallResult> {
-  const submission = await wallet.sendCall(intent, {
-    mode: "checktx",
-    waitForTx: true
-  });
+  const submission = await wallet
+    .sendCall(intent, { mode: "checktx", waitForTx: true })
+    .catch((error: unknown) => { throw sendingFailure(error); });
   const receipt = submission.receipt;
   const reason = receipt?.message;
   // The provider can return the decoded VM execution object as its message.
   const result = receipt && isRecord(reason) && typeof reason.result === "string"
     ? { ...submission, receipt: { ...receipt, message: reason.result } }
     : submission;
-  const message = sendCallFailureMessage(result);
-  if (message) throw new GovernanceCallError(message, result);
+  try {
+    assertSendCallSucceeded(result);
+  } catch (error) {
+    if (error instanceof UnconfirmedError) throw error;
+    throw new GovernanceCallError((error as Error).message, result);
+  }
   return result;
 }
 

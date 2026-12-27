@@ -3,6 +3,7 @@ import type { InjectedXianWallet } from "@xian-tech/provider";
 import { Check, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { ProposalDetail } from "../shared/types";
+import { SendingProblem } from "./components";
 import {
   canVote, isConfirmedOutOfChi, resolveSigningChainId, sendGovernanceCall,
   voteCallFor, type GovernanceContracts
@@ -57,7 +58,7 @@ function VoteActions(props: Props) {
   return <div className="vote-actions">
     {votable ? <VoteButtons ready={Boolean(networkChainId)} pending={mutation.isPending} onVote={(support) => mutation.mutate({ support })} /> : null}
     {mutation.isPending ? <p className="waiting-line" role="status">Approve the vote in your wallet, then wait for its block.</p> : null}
-    {mutation.error ? <div role="alert" className="notice error">{mutation.error.message}</div> : null}
+    {mutation.error ? <SendingProblem error={mutation.error} /> : null}
     {retry ? <RetryOffer support={retry.support} onRetry={() => mutation.mutate({ support: retry.support, retry: true })} /> : null}
   </div>;
 }

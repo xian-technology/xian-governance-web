@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 
 import { simulate } from "./api";
-import { CopyButton, PageHeader } from "./components";
+import { CopyButton, PageHeader, SendingProblem } from "./components";
 import { useConsole, useRefreshProposals } from "./console";
 import { formatAmount } from "./present";
 import {
@@ -89,7 +89,7 @@ function Review({ preview: { call, problem } }: { preview: CallPreview }) {
         <p className="waiting-line" role="status">Approve the proposal in your wallet, then wait for its block.</p>
       ) : null}
       {simulation.outcome ? <SimulationNotice outcome={simulation.outcome} /> : null}
-      {submission.error ? <div className="notice error" role="alert">{submission.error}</div> : null}
+      {submission.error ? <SendingProblem error={submission.error} /> : null}
       <p className="hint">Your wallet signs and sends this call. The console never holds keys.</p>
     </section>
   );
@@ -123,7 +123,7 @@ function useSubmission(call: ProposalCall | null) {
   const refresh = useRefreshProposals();
   const { push } = useToasts();
   const [signing, setSigning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   async function send(intent: ProposalCall) {
     if (!wallet.wallet || !wallet.account) throw new Error("Connect a wallet first.");
@@ -141,7 +141,7 @@ function useSubmission(call: ProposalCall | null) {
       void refresh();
       navigate({ view: "proposals" });
     } catch (caught) {
-      setError(messageOf(caught, "proposal submission failed"));
+      setError(caught);
     } finally {
       setSigning(false);
     }

@@ -3,7 +3,7 @@ import { useToasts } from "@xian-tech/web-kit";
 import { ArrowRight, Clock } from "lucide-react";
 
 import type { ProposalDetail } from "../shared/types";
-import { formatDateTime } from "./components";
+import { formatDateTime, SendingProblem } from "./components";
 import { needsVote, useAccountName, useConsole, useProposals, useRefreshProposals } from "./console";
 import { Link } from "./Link";
 import { formatAmount, quorumStanding, timeLeft } from "./present";
@@ -96,7 +96,7 @@ function Finalize({ proposal }: { proposal: ProposalDetail }) {
       <button type="button" disabled={expire.isPending} className="button" onClick={() => expire.mutate()}>
         <Clock size={16} /> Mark expired
       </button>
-      {expire.error ? <div className="notice error" role="alert">{expire.error.message}</div> : null}
+      {expire.error ? <SendingProblem error={expire.error} /> : null}
     </div>
   );
 }

@@ -97,7 +97,7 @@ describe("wallet governance calls", () => {
     const wallet = new InjectedXianWallet({ request, on: vi.fn(), removeListener: vi.fn() });
 
     await expect(sendVote(wallet))
-      .rejects.toMatchObject({ code: 4200, message: expect.stringContaining("Update the wallet") });
+      .rejects.toMatchObject({ message: expect.stringContaining("Update the wallet"), cause: { code: 4200 } });
     expect(request).toHaveBeenCalledExactlyOnceWith({ method: "xian_getWalletInfo" });
   });
 });

@@ -83,6 +83,27 @@ describe("governance vote retry", () => {
     expect(sendCall).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["no block has it yet", async () => ({ submitted: true, admission: "accepted", finalized: false })],
+    ["the wallet connection broke", async () => { throw new Error("Failed to fetch"); }]
+  ])("does not call a vote failed when %s", async (_label, outcome) => {
+    const { sendCall } = setup();
+    sendCall.mockReset().mockImplementation(outcome);
+    fireEvent.click(screen.getByRole("button", { name: "Vote yes" }));
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent(/^Not confirmed yet.*Check before you send it again/);
+    expect(notice).not.toHaveClass("error");
+  });
+
+  it("shows a refusal of the wallet as a failure", async () => {
+    const { sendCall } = setup();
+    sendCall.mockReset().mockRejectedValue(new Error("user rejected the request"));
+    fireEvent.click(screen.getByRole("button", { name: "Vote yes" }));
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("You declined this in your wallet.");
+    expect(notice).toHaveClass("error");
+  });
+
   it("stamps the vote together with the refreshed tally", async () => {
     let refreshed = () => {};
     const { sendCall, rerenderActions } = setup({ submitted: true, admission: "accepted", finalized: true, receipt: { success: true } });
