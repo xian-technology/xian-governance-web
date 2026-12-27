@@ -487,6 +487,7 @@ describe("proposing a payout", () => {
 
   it.each([
     [{ kind: "account", known: false }, ALICE, /No account is known at this address/, true],
+    [{ kind: "account", known: false, old: true }, ALICE, /old address without new keys.*would be lost/, true],
     [{ kind: "contract", known: false }, "con_later", /Nobody has deployed con_later yet. Whoever does gets the payout/, true],
     [{ kind: "contract", known: false }, "alice", /No contract is called alice/, false],
     ["unavailable", ALICE, /The recipient could not be checked/, true]

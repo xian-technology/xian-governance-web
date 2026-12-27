@@ -80,6 +80,12 @@ export function recipientNote(to: string, check: RecipientCheck | null): PayoutN
       ? { warn: false, text: `${to} is a contract. Make sure that it can pay out what it receives.` }
       : missingContractNote(to);
   }
+  if (check.old) {
+    return {
+      warn: true,
+      text: "This looks like an old address without new keys. Nobody can spend from those on this network, so the payout would be lost. Ask the recipient for a new address."
+    };
+  }
   return check.known
     ? { warn: false, text: "The recipient has an account on this network." }
     : {

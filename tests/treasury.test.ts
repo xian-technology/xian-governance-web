@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ed25519 } from "@noble/curves/ed25519.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TransportError } from "@xian-tech/client";
 
 import { GovernanceService } from "../src/server/governanceService";
@@ -179,13 +181,52 @@ it("knows an account by its balance or its transactions", async () => {
   expect(await service().recipient("local", ALICE)).toEqual({ kind: "account", known: true });
 });
 
-it("asks for a registered account where only those can spend", async () => {
-  vi.spyOn(XianReadClient.prototype, "nextNonce").mockResolvedValue(3);
-  state["_accounts.policy"] = { version: 2, transition_chi: 4096 };
-  state[`currency.balances:${ALICE}`] = 5;
-  expect(await service().recipient("local", ALICE)).toEqual({ kind: "account", known: false });
-  state[`_accounts.records:${ALICE}`] = { version: 2 };
-  expect(await service().recipient("local", ALICE)).toEqual({ kind: "account", known: true });
+describe("on a network that takes only new keys", () => {
+  // Hashes, so no Ed25519 keys: the first is a point of the wrong order, the second is no point.
+  const NEW = ["0a441ce1a9c4bd21ba4a6d6c3b0ba0f0d4a3b9a4f7a0c1e8a45d7b8e3f1c2d02", `02${"00".repeat(31)}`];
+  const OLD = bytesToHex(ed25519.getPublicKey(new Uint8Array(32).fill(7)));
+  const strict = (settings = {}) => {
+    state["_accounts.policy"] = { version: 2, transition_chi: 4096, ...settings };
+    vi.spyOn(XianReadClient.prototype, "nextNonce").mockResolvedValue(0);
+  };
+  const check = (address: string) => service().recipient("local", address);
+
+  it.each(NEW)("takes the account %s that never sent anything like on any other network", async (address) => {
+    strict();
+    expect(await check(address)).toEqual({ kind: "account", known: false });
+    state[`currency.balances:${address}`] = 5;
+    expect(await check(address)).toEqual({ kind: "account", known: true });
+  });
+
+  it("leaves old addresses alone where old keys still sign", async () => {
+    strict({ version: 1, enrollment_open: false });
+    state[`currency.balances:${OLD}`] = 5;
+    expect(await check(OLD)).toEqual({ kind: "account", known: true });
+  });
+
+  it("recognizes an old address that can no longer spend, also with a balance", async () => {
+    strict();
+    state[`currency.balances:${OLD}`] = 5;
+    expect(await check(OLD)).toEqual({ kind: "account", known: false, old: true });
+    state[`_accounts.legacy:${OLD}`] = true;
+    strict({ enrollment_open: false });
+    expect(await check(OLD)).toEqual({ kind: "account", known: false, old: true });
+  });
+
+  it("accepts an old address that has its new keys or can still get them", async () => {
+    strict({ enrollment_open: true });
+    state[`_accounts.legacy:${OLD}`] = true;
+    expect(await check(OLD)).toEqual({ kind: "account", known: true });
+    strict({ enrollment_open: false });
+    state[`_accounts.records:${OLD}`] = { version: 1 };
+    expect(await check(OLD)).toEqual({ kind: "account", known: true });
+  });
+
+  it("does not guess when the node leaves a question open", async () => {
+    strict({ enrollment_open: true });
+    unanswered = [`_accounts.legacy:${OLD}`];
+    await expect(check(OLD)).rejects.toThrow();
+  });
 });
 
 it("adds what happened to the payout to the history of its proposal", async () => {

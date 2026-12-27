@@ -1,3 +1,5 @@
+import { ed25519 } from "@noble/curves/ed25519.js";
+
 import { amountUnits } from "../shared/amounts.js";
 import { amountValue, asString, exactInteger, isRecord, NATIVE_TOKEN, normalizeDate } from "../shared/format.js";
 import { PAYOUT_STATUSES } from "../shared/types.js";
@@ -88,21 +90,33 @@ export async function readTreasury(client: XianReadClient, payouts: string[]): P
 /** Whether the recipient of a payout exists. Tokens sent to one that does not can be lost. */
 export async function readRecipient(client: XianReadClient, name: string): Promise<RecipientCheck> {
   return /^[0-9a-f]{64}$/.test(name)
-    ? { kind: "account", known: await accountKnown(client, name) }
+    ? checkAccount(client, name)
     : { kind: "contract", known: await client.contractExists(name) };
 }
 
-async function accountKnown(client: XianReadClient, address: string): Promise<boolean> {
+async function checkAccount(client: XianReadClient, address: string): Promise<RecipientCheck> {
   const [policy, record] = await Promise.all([
     client.getState("_accounts", "policy"),
     client.getState("_accounts", "records", [address])
   ]);
-  if (record !== null) return true;
-  // Only a registered account can spend here.
-  if (isRecord(policy) && policy.version === STRICT_POLICY_VERSION) return false;
+  if (record !== null) return { kind: "account", known: true };
+  // Here an Ed25519 key can't spend. It can only get new keys, if the network still offers this.
+  if (isRecord(policy) && policy.version === STRICT_POLICY_VERSION && isEd25519Key(address)) {
+    const listed = policy.enrollment_open === true && await client.getState("_accounts", "legacy", [address]) === true;
+    return listed ? { kind: "account", known: true } : { kind: "account", known: false, old: true };
+  }
   const [balance, nonce] = await Promise.all([
     client.getState(NATIVE_TOKEN, "balances", [address]),
     client.nextNonce(address).catch(whenRefused(() => 0))
   ]);
-  return balance !== null || nonce > 0;
+  return { kind: "account", known: balance !== null || nonce > 0 };
+}
+
+/** Every Ed25519 key passes, and one in sixteen new addresses, which are hashes. */
+function isEd25519Key(address: string): boolean {
+  try {
+    return ed25519.Point.fromHex(address).isTorsionFree();
+  } catch {
+    return false;
+  }
 }

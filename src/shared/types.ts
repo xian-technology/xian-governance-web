@@ -150,6 +150,8 @@ export interface Treasury {
 export interface RecipientCheck {
   kind: "account" | "contract";
   known: boolean;
+  /** An address of the time before new keys, which nobody can spend from on this network. */
+  old?: true;
 }
 
 export interface GovernanceHistoryEvent {
