@@ -1,9 +1,10 @@
-import { FileCheck2, LayoutList, LogOut, Plus, Scale, Users, Vote } from "lucide-react";
+import { FileCheck2, Landmark, LayoutList, LogOut, Plus, Scale, Users, Vote } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { NetworkConfig } from "../shared/types";
 import { needsVote, useAccountName, useConsole, useProposals } from "./console";
 import { Link } from "./Link";
+import { cancelRight } from "./payouts";
 import { formatAmount } from "./present";
 import type { Route } from "./router";
 
@@ -14,6 +15,7 @@ const TABS: Tab[] = [
   { to: { view: "overview" }, label: "Overview", icon: <LayoutList />, views: ["overview"] },
   { to: { view: "proposals" }, label: "Proposals", icon: <Vote />, views: ["proposals", "proposal"] },
   { to: { view: "validators" }, label: "Validators", icon: <Users />, views: ["validators", "validator"] },
+  { to: { view: "treasury" }, label: "Treasury", icon: <Landmark />, views: ["treasury"] },
   { to: { view: "patches" }, label: "Patches", icon: <FileCheck2 />, views: ["patches", "patch"] },
   { to: { view: "rules" }, label: "Rules", icon: <Scale />, views: ["rules"] }
 ];
@@ -55,14 +57,22 @@ export function TabBar({ view }: { view: View }) {
 }
 
 function Tabs({ view }: { view: View }) {
-  const waiting = useProposals().data?.proposals.filter(needsVote).length ?? 0;
+  const proposals = useProposals().data?.proposals ?? [];
+  const badges: Partial<Record<View, [count: number, title: string]>> = {
+    proposals: [proposals.filter(needsVote).length, "Waiting for your vote"],
+    treasury: [proposals.filter((proposal) => cancelRight(proposal) === "open").length, "Payouts you can cancel"]
+  };
   return TABS.map(({ to, label, icon, views }) => (
     <Link key={label} to={to} aria-current={views.includes(view) ? "page" : undefined}>
       {icon}
       <span>{label}</span>
-      {label === "Proposals" && waiting > 0 ? <b className="badge" title="Waiting for your vote">{waiting}</b> : null}
+      <Badge badge={badges[to.view]} />
     </Link>
   ));
+}
+
+function Badge({ badge: [count, title] = [0, ""] }: { badge?: [count: number, title: string] }) {
+  return count > 0 ? <b className="badge" title={title}>{count}</b> : null;
 }
 
 function Network({ networks, onNetwork }: { networks: NetworkConfig[]; onNetwork: (id: string) => void }) {

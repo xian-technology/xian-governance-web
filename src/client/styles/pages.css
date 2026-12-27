@@ -57,11 +57,9 @@
 .choice.no::before, .legend .no::before { background: var(--hatch); }
 .choice.waiting { color: var(--muted); font-weight: 400; }
 
-/* The ballot is the one raised sheet on the page. */
+/* The ballot, with the payout it started, is the one raised sheet on the page. */
+.ballot-column { position: sticky; top: 88px; grid-column: 2; display: grid; gap: 16px; }
 .ballot {
-  position: sticky;
-  top: 88px;
-  grid-column: 2;
   display: grid;
   gap: 14px;
   padding: 24px;
@@ -108,6 +106,26 @@
 .stamp span { font-size: 13px; font-weight: 600; }
 .stamp strong { font-size: 34px; font-weight: 900; font-stretch: 122%; letter-spacing: -0.03em; }
 .stamp strong::first-letter { text-transform: uppercase; }
+
+/* Payouts from the treasury */
+
+.payout-time { display: block; font-size: 16px; font-weight: 700; }
+.payout-date { display: block; color: var(--muted); font-size: 13.5px; }
+.cancel-track { margin-top: 10px; }
+.track-fill .cancelled { background: var(--seal); }
+.ballot.payout { border-color: var(--ink); }
+.payout-amount { font-size: 18px; }
+.payout-amount strong { font-size: 32px; font-weight: 800; font-stretch: 108%; letter-spacing: -0.03em; line-height: 1.1; overflow-wrap: anywhere; }
+.payout-recipient code { overflow-wrap: anywhere; }
+.ballot .notice { margin: 0; }
+.button.danger { border-color: var(--seal-ink); color: var(--seal-ink); }
+.button.danger:hover:not(:disabled) { background: var(--seal-wash); }
+.payout-question { display: grid; gap: 12px; padding: 16px; border: 2px solid var(--ink); border-radius: var(--control); }
+.payout-question code { overflow-wrap: anywhere; }
+.payout-notes, .section > .hint + .hint { margin-top: 8px; }
+.payout-notes { display: grid; gap: 8px; margin: 0; }
+.ledger small.below { display: block; color: var(--muted); font-weight: 400; }
+.ledger .soon small.below { color: inherit; }
 
 .next-vote { display: grid; gap: 2px; padding-top: 14px; border-top: 1px solid var(--line); }
 .next-vote span { color: var(--muted); font-size: 14px; }
@@ -172,7 +190,7 @@
 
 @media (max-width: 1000px) {
   .with-ballot, .create { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-  .ballot, .proposal-body { position: static; grid-column: 1; grid-row: auto; }
+  .ballot-column, .proposal-body { position: static; grid-column: 1; grid-row: auto; }
   .proposal-review { position: static; }
 }
 

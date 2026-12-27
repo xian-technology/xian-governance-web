@@ -8,7 +8,9 @@ import { CopyButton, Empty, formatDateTime, Loading, ReferenceLinks, Section, St
 import { useAccountName, useConsole, useMonikers, useProposals } from "../console";
 import { HistoryEvents } from "../HistoryEvents";
 import { Link } from "../Link";
-import { contentRows, formatAmount, humanize, statusLabel, typeLabel } from "../present";
+import { contentRows, formatAmount, humanize, proposalState, statusLabel, typeLabel } from "../present";
+import { PayoutOutlook } from "../PayoutChecks";
+import { PayoutPanel } from "../PayoutPanel";
 import { proposalEffect } from "../proposalEffect";
 import { proposalReference, titleTransition } from "../ProposalRow";
 import { sortVotes } from "../QuorumTrack";
@@ -47,7 +49,7 @@ function ProposalHeader({ proposal }: { proposal: ProposalSummary }) {
   return (
     <header className="proposal-header">
       <div className="proposal-header-meta">
-        <Status status={proposal.status}>{statusLabel(proposal)}</Status>
+        <Status status={proposalState(proposal)}>{statusLabel(proposal)}</Status>
         {proposal.emergency ? <span className="flag">Emergency</span> : null}
         <span>{typeLabel(proposal.type)}</span>
         <span>{proposalReference(proposal)}</span>
@@ -59,13 +61,24 @@ function ProposalHeader({ proposal }: { proposal: ProposalSummary }) {
 }
 
 function ProposalBody({ proposal }: { proposal: ProposalDetail }) {
+  const { payout } = proposal;
+  const state = proposalState(proposal);
   return (
     <div className="with-ballot">
-      <Ballot proposal={proposal} />
+      <div className="ballot-column">
+        {payout ? <PayoutPanel proposal={{ ...proposal, payout }} /> : null}
+        <Ballot proposal={proposal} />
+      </div>
       <div className="proposal-body">
+        {proposal.type === "dao_payout" && ["pending", "payout_waiting"].includes(state) ? (
+          <PayoutOutlook proposal={proposal} />
+        ) : null}
+        {state === "paid" && !payout ? (
+          <p className="summary">On this network the payout was paid when the vote was approved.</p>
+        ) : null}
         <About proposal={proposal} />
         <Contents proposal={proposal} />
-        <Votes votes={proposal.votes} />
+        <Votes votes={proposal.votes} cancelledBy={payout?.cancelledBy} />
         <Timeline proposal={proposal} />
       </div>
     </div>
@@ -114,7 +127,7 @@ function Contents({ proposal }: { proposal: ProposalDetail }) {
   );
 }
 
-function Votes({ votes }: { votes: VoteRecord[] }) {
+function Votes({ votes, cancelledBy = [] }: { votes: VoteRecord[]; cancelledBy?: string[] }) {
   const nameOf = useAccountName();
   const { wallet } = useConsole();
   const cast = votes.filter(({ vote }) => vote).length;
@@ -132,7 +145,10 @@ function Votes({ votes }: { votes: VoteRecord[] }) {
                   {nameOf(vote.voter)}
                   {vote.voter === wallet.account ? <small> (you)</small> : null}
                 </td>
-                <td><VoteChoice vote={vote} /></td>
+                <td>
+                  <VoteChoice vote={vote} />
+                  {cancelledBy.includes(vote.voter) ? <small className="below">cancelled the payout</small> : null}
+                </td>
                 <td className="number">{formatAmount(vote.weight)}</td>
                 <td className="when">{formatDateTime(vote.votedAt) ?? "—"}</td>
               </tr>

@@ -58,7 +58,7 @@ main {
   text-align: center;
 }
 
-.masthead-end { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.masthead-end { display: flex; min-width: 0; align-items: center; gap: 10px; margin-left: auto; }
 
 .network { display: flex; align-items: center; gap: 8px; margin-right: 6px; font-size: 13px; white-space: nowrap; }
 .network strong { font-weight: 600; }
@@ -67,7 +67,7 @@ main {
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--jade); }
 .pulse.off { background: var(--muted); }
 
-.wallet { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.wallet { min-width: 0; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--jade); flex: none; }
 
 /* The masthead offers this wherever it has room. */
@@ -86,17 +86,20 @@ main {
 .toast p { font-size: 13px; opacity: 0.75; overflow-wrap: anywhere; }
 .toast .icon-button { color: inherit; }
 
-@media (max-width: 1080px) {
+@media (max-width: 1480px) {
   .network-height { display: none; }
+}
+
+@media (max-width: 1280px) {
+  .brand span { display: none; }
   .masthead { gap: 20px; }
   .nav { gap: 16px; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
   .masthead { height: 56px; }
   .nav, .button.new-proposal { display: none; }
   .button.page-new { display: inline-flex; }
-  .brand span { display: none; }
   main { padding-top: 28px; padding-bottom: 120px; }
 
   .tab-bar {

@@ -14,6 +14,7 @@ import { PatchPage, Patches } from "./views/Patches";
 import { ProposalPage } from "./views/ProposalPage";
 import { Proposals } from "./views/Proposals";
 import { Rules } from "./views/Rules";
+import { Treasury } from "./views/Treasury";
 import { ValidatorPage } from "./views/ValidatorPage";
 import { Validators } from "./views/Validators";
 import { useXianWallet } from "./wallet";
@@ -75,6 +76,8 @@ function Page({ route }: { route: Route }) {
       return <Validators />;
     case "validator":
       return <ValidatorPage account={route.account} />;
+    case "treasury":
+      return <Treasury />;
     case "patches":
       return <Patches />;
     case "patch":
@@ -91,6 +94,7 @@ const PAGE_TITLES = {
   proposals: "Proposals",
   validators: "Validators",
   validator: "Validator",
+  treasury: "Treasury",
   patches: "State patches",
   patch: "State patch",
   create: "New proposal",

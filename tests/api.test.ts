@@ -132,6 +132,22 @@ describe("api app", () => {
     expect(simulated).toBe(false);
   });
 
+  it("answers for the treasury and refuses names that no contract or account can have", async () => {
+    const service = {
+      ...fakeService(),
+      treasury: async () => ({ waits: true }),
+      holding: async (_network: string, token: string) => ({ token }),
+      recipient: async (_network: string, name: string) => ({ name })
+    } as unknown as GovernanceService;
+    const app = createApiApp(service);
+    await request(app).get("/api/networks/local/treasury").expect(200, { waits: true });
+    await request(app).get("/api/networks/local/treasury/tokens/con_usd").expect(200, { token: "con_usd" });
+    await request(app).get(`/api/networks/local/recipients/${"a".repeat(64)}`).expect(200, { name: "a".repeat(64) });
+    for (const path of ["treasury/tokens/con_usd%2Fx", "recipients/%27", "recipients/Alice", `recipients/${"A".repeat(64)}`]) {
+      await request(app).get(`/api/networks/local/${path}`).expect(400, { error: "invalid name" });
+    }
+  });
+
   it("tells whether a transaction is confirmed", async () => {
     const receipt = vi.fn(async (_network: string, txHash: string) =>
       txHash === "A".repeat(64) ? { success: false, message: "Expired", txHash } : null);

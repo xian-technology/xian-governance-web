@@ -1,6 +1,8 @@
-import { amountValue, isPastExpiry, isRecord, percent } from "../shared/format";
-import type { ProposalDetail, ProposalSummary } from "../shared/types";
+import { amountValue, formatAmount, isPastExpiry, isRecord, percent } from "../shared/format";
+import type { ProposalDetail, ProposalStatus, ProposalSummary } from "../shared/types";
 import { getVoteTypeSpec } from "./validatorVote";
+
+export { formatAmount };
 
 type Weight = number | string;
 type Tally = Pick<
@@ -53,7 +55,12 @@ function duration(milliseconds: number, units: number): string {
 export function timeLeft(expiresAt: string | null | undefined, now = Date.now()): string | null {
   if (!expiresAt) return null;
   if (isPastExpiry(expiresAt, now)) return "Voting ended";
-  return `Ends in ${duration(Date.parse(expiresAt) - now, 2) || "under a minute"}`;
+  return `Ends in ${timeUntil(expiresAt, now)}`;
+}
+
+/** The time to a moment ahead, in its two largest units. */
+export function timeUntil(moment: string, now = Date.now()): string {
+  return duration(Date.parse(moment) - now, 2) || "under a minute";
 }
 
 export function timeAgo(time: string | null | undefined, now = Date.now()): string | null {
@@ -61,13 +68,6 @@ export function timeAgo(time: string | null | undefined, now = Date.now()): stri
   if (!Number.isFinite(then)) return null;
   const age = duration(now - then, 1);
   return age && now > then ? `${age} ago` : "just now";
-}
-
-/** Group the integer digits with thin spaces; the digits themselves never change. */
-export function formatAmount(value: Weight | bigint | null | undefined): string {
-  if (value == null) return "—";
-  const [integer, ...fraction] = String(value).split(".");
-  return [integer!.replace(/\B(?=(\d{3})+$)/g, "\u202f"), ...fraction].join(".");
 }
 
 export function formatBps(bps: number | null | undefined): string {
@@ -97,11 +97,26 @@ export function policyLabel(key: string): string {
   return key.startsWith("downtime_") ? `${humanize(key)} (inactive)` : humanize(key);
 }
 
-export function statusLabel(
-  proposal: Pick<ProposalSummary, "status" | "expiresAt">,
-  now = Date.now(),
-): string {
-  if (proposal.status !== "pending") return humanize(proposal.status);
+type Outcome = Pick<ProposalSummary, "status"> & Partial<Pick<ProposalSummary, "type" | "payout" | "expiresAt">>;
+
+export type ProposalState = ProposalStatus | "payout_waiting" | "payout_cancelled" | "paid";
+
+export const PAYOUT_STATE_LABELS: [ProposalState, string][] = [
+  ["payout_waiting", "Payout waiting"], ["paid", "Paid out"], ["payout_cancelled", "Payout cancelled"]
+];
+
+const PAYOUT_STATES = { waiting: "payout_waiting", cancelled: "payout_cancelled", paid: "paid" } as const;
+
+/** Where a proposal stands: with its payout, once the vote has started one, and else with the vote. */
+export function proposalState({ status, type, payout }: Outcome): ProposalState {
+  if (type !== "dao_payout" || status !== "approved") return status;
+  // Without a record of its own, the payout ran with the vote.
+  return payout ? PAYOUT_STATES[payout.status] : "paid";
+}
+
+export function statusLabel(proposal: Outcome, now = Date.now()): string {
+  const state = proposalState(proposal);
+  if (state !== "pending") return new Map(PAYOUT_STATE_LABELS).get(state) ?? humanize(state);
   return isPastExpiry(proposal.expiresAt, now) ? "Voting ended" : "Open";
 }
 

@@ -2,12 +2,15 @@ import type {
   GovernanceLayer,
   GovernanceHistoryResponse,
   GovernanceOverview,
+  Holding,
   NetworkConfig,
   NetworkPolicy,
   ProposalDetail,
   ProposalListResponse,
   Receipt,
+  RecipientCheck,
   StatePatchListResponse,
+  Treasury,
   ValidatorListResponse
 } from "../shared/types";
 import { isRecord } from "../shared/format";
@@ -75,6 +78,19 @@ function accountQuery(account?: string | null): string {
 
 export function getValidators(networkId: string) {
   return apiGet<ValidatorListResponse>(`/api/networks/${networkId}/validators`);
+}
+
+export function getTreasury(networkId: string) {
+  return apiGet<Treasury>(`/api/networks/${networkId}/treasury`);
+}
+
+/** What the treasury holds of one token, given by its contract. */
+export function getHolding(networkId: string, token: string) {
+  return apiGet<Holding>(`/api/networks/${networkId}/treasury/tokens/${token}`);
+}
+
+export function getRecipient(networkId: string, name: string) {
+  return apiGet<RecipientCheck>(`/api/networks/${networkId}/recipients/${name}`);
 }
 
 export function getStatePatches(networkId: string) {

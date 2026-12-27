@@ -3,7 +3,7 @@ import { formatDateTime, Status } from "./components";
 import { needsVote } from "./console";
 import { isExpiringSoon } from "../shared/format";
 import { Link } from "./Link";
-import { quorumStanding, statusLabel, timeAgo, timeLeft, typeLabel } from "./present";
+import { proposalState, quorumStanding, statusLabel, timeAgo, timeLeft, typeLabel } from "./present";
 import { proposalEffect } from "./proposalEffect";
 import { QuorumTrack } from "./QuorumTrack";
 import type { Route } from "./router";
@@ -71,7 +71,7 @@ function OpenStanding({ proposal }: { proposal: ProposalSummary }) {
 function Outcome({ proposal }: { proposal: ProposalSummary }) {
   return (
     <div className="proposal-row-outcome">
-      <Status status={proposal.status}>{statusLabel(proposal)}</Status>
+      <Status status={proposalState(proposal)}>{statusLabel(proposal)}</Status>
       <span>{quorumStanding(proposal).sentence}</span>
       <span title={formatDateTime(proposal.createdAt) ?? undefined}>{timeAgo(proposal.createdAt)}</span>
     </div>

@@ -5,9 +5,11 @@ import { PROPOSAL_STATUSES, type ProposalSummary } from "../../shared/types";
 import { Empty, Loading, PageHeader, Section } from "../components";
 import { useConsole, useProposals } from "../console";
 import { Link } from "../Link";
-import { statusLabel, typeLabel } from "../present";
+import { waitingPayouts } from "../payouts";
+import { PAYOUT_STATE_LABELS, statusLabel, typeLabel } from "../present";
 import { byUrgency, DEFAULT_FILTERS, matchesFilters, type ProposalFilters } from "../proposalFilters";
 import { ProposalList } from "../ProposalRow";
+import { WaitingPayouts } from "../WaitingPayouts";
 
 export function Proposals({
   filters,
@@ -46,10 +48,14 @@ function Results({ shown, total, onClear }: { shown: ProposalSummary[]; total: n
     );
   }
   const open = shown.filter(({ status }) => status === "pending").sort(byUrgency);
-  const decided = shown.filter(({ status }) => status !== "pending");
+  const waiting = waitingPayouts(shown);
+  const decided = shown.filter(({ status, payout }) => status !== "pending" && payout?.status !== "waiting");
   return (
     <>
       {open.length > 0 ? <Group title="Open" proposals={open} /> : null}
+      {waiting.length > 0 ? (
+        <Section title="Payouts waiting" aside={<span>{waiting.length}</span>}><WaitingPayouts payouts={waiting} /></Section>
+      ) : null}
       {decided.length > 0 ? <Group title="Decided" proposals={decided} /> : null}
     </>
   );
@@ -68,7 +74,8 @@ const LAYERS: [ProposalFilters["layer"], string][] = [
 ];
 const STATUSES: [ProposalFilters["status"], string][] = [
   ["all", "All statuses"],
-  ...PROPOSAL_STATUSES.map((status) => [status, statusLabel({ status })] as [typeof status, string])
+  ...PROPOSAL_STATUSES.map((status) => [status, statusLabel({ status })] as [typeof status, string]),
+  ...PAYOUT_STATE_LABELS
 ];
 
 function FilterBar({

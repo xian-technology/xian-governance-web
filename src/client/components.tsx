@@ -11,6 +11,8 @@ const STATUS_TONES: Record<string, Tone> = {
   pending: "open",
   leaving: "open",
   approved: "good",
+  payout_waiting: "open",
+  paid: "good",
   executed: "good",
   scheduled: "good",
   applied: "good",
@@ -199,6 +201,11 @@ export function formatDateTime(value?: string | null): string | null {
     return value;
   }
   return date.toLocaleString();
+}
+
+/** A moment with its time zone, for people who agree on it from different places. */
+export function formatMoment(value: string): string {
+  return new Date(value).toLocaleString(undefined, { timeZoneName: "short" });
 }
 
 export function shortHash(value?: string | null, size = 8): string | null {

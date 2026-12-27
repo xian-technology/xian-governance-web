@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo } from "react";
 
 import type { GovernanceOverview, ProposalSummary } from "../shared/types";
 import { shortAddress } from "../shared/format";
-import { getProposals, getValidators } from "./api";
+import { getProposals, getTreasury, getValidators } from "./api";
 import type { useXianWallet } from "./wallet";
 
 /** The network being viewed and the wallet acting on it, shared by every page. */
@@ -39,6 +39,11 @@ export function useValidators() {
   });
 }
 
+export function useTreasury() {
+  const { networkId } = useConsole();
+  return useQuery({ queryKey: ["treasury", networkId], queryFn: () => getTreasury(networkId) });
+}
+
 /** Monikers of every registered validator, by account. */
 export function useMonikers(): Map<string, string | null | undefined> {
   const validators = useValidators().data;
@@ -59,7 +64,7 @@ export function useRefreshProposals() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
-      ["proposals", "proposal", "history", "overview", "patches"].map((key) =>
+      ["proposals", "proposal", "history", "overview", "patches", "treasury", "holding"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key, networkId] }),
       ),
     );

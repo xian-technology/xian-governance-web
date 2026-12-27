@@ -34,7 +34,7 @@ describe("App", () => {
     const all = await screen.findByRole("option", { name: "All statuses" });
     const options = [...(all.parentElement as HTMLSelectElement).options].map((o) => o.value);
     expect(options).toEqual(["all", "pending", "approved", "executed", "scheduled", "applied",
-      "cancelled", "refused", "rejected", "expired"]);
+      "cancelled", "refused", "rejected", "expired", "payout_waiting", "paid", "payout_cancelled"]);
   });
 
   beforeEach(() => {

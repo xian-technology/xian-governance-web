@@ -6,9 +6,11 @@ import { Empty, Fact, Facts, Loading, PageHeader, Section } from "../components"
 import { needsVote, useConsole, useProposals, useValidators } from "../console";
 import { HistoryEvents } from "../HistoryEvents";
 import { Link } from "../Link";
+import { waitingPayouts } from "../payouts";
 import { formatAmount } from "../present";
 import { byUrgency } from "../proposalFilters";
 import { ProposalList } from "../ProposalRow";
+import { WaitingPayouts } from "../WaitingPayouts";
 
 const RECENT_DECISIONS = 5;
 const RECENT_EVENTS = 8;
@@ -22,16 +24,21 @@ export function Overview() {
   const open = data.proposals.filter(({ status }) => status === "pending").sort(byUrgency);
   const waiting = open.filter(needsVote);
   const others = open.filter((proposal) => !needsVote(proposal));
-  const decided = data.proposals.filter(({ status }) => status !== "pending").slice(0, RECENT_DECISIONS);
+  const payouts = waitingPayouts(data.proposals);
+  const decided = data.proposals
+    .filter(({ status, payout }) => status !== "pending" && payout?.status !== "waiting")
+    .slice(0, RECENT_DECISIONS);
+  const urgent = waiting.length + payouts.length > 0;
   return (
     <>
-      <PageHeader title={headline(waiting.length, open.length, wallet.account)}>
+      <PageHeader title={headline(payouts.length, waiting.length, open.length, wallet.account)}>
         <Standing />
       </PageHeader>
       <div className="with-aside">
         <div>
+          {payouts.length > 0 ? <WaitingPayouts payouts={payouts} /> : null}
           {waiting.length > 0 ? <ProposalList proposals={waiting} /> : null}
-          {others.length > 0 ? <OtherOpen proposals={others} titled={waiting.length > 0} /> : null}
+          {others.length > 0 ? <OtherOpen proposals={others} titled={urgent} /> : null}
           <Section title="Recently decided" aside={<Link to={{ view: "proposals" }}>All proposals</Link>}>
             {decided.length > 0 ? <ProposalList proposals={decided} /> : <Empty>No proposal has been decided yet.</Empty>}
           </Section>
@@ -45,11 +52,20 @@ export function Overview() {
   );
 }
 
-function headline(waiting: number, open: number, account: string | null): string {
-  if (waiting > 0) return waiting === 1 ? "1 proposal needs your vote" : `${waiting} proposals need your vote`;
+function headline(payouts: number, waiting: number, open: number, account: string | null): string {
+  const urgent = [
+    counted(payouts, "payout is waiting", "payouts are waiting"),
+    counted(waiting, "proposal needs your vote", "proposals need your vote")
+  ].filter(Boolean);
+  if (urgent.length > 0) return urgent.join(", ");
   if (account && open > 0) return "Nothing is waiting for your vote";
   if (open === 0) return "No open votes right now";
-  return open === 1 ? "1 proposal is open for voting" : `${open} proposals are open for voting`;
+  return counted(open, "proposal is open for voting", "proposals are open for voting");
+}
+
+function counted(count: number, one: string, many: string): string {
+  if (count === 0) return "";
+  return count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
 
 /** Who the visitor is here: a voter with weight, a connected account, or an observer. */

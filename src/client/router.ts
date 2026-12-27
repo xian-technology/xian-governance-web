@@ -5,7 +5,7 @@ import type { GovernanceLayer } from "../shared/types";
 
 /** Every page of the console. Each one has its own shareable address. */
 export type Route =
-  | { view: "overview" | "proposals" | "validators" | "patches" | "create" | "rules" }
+  | { view: "overview" | "proposals" | "validators" | "treasury" | "patches" | "create" | "rules" }
   | { view: "proposal"; layer: GovernanceLayer; proposalId: number }
   | { view: "validator"; account: string }
   | { view: "patch"; patchId: string };
@@ -38,8 +38,9 @@ export function parsePath(path: string): Route {
       return id ? { view: "patch", patchId: id } : { view: "patches" };
     case "new":
       return { view: "create" };
+    case "treasury":
     case "rules":
-      return { view: "rules" };
+      return { view: section };
     default:
       return { view: "overview" };
   }

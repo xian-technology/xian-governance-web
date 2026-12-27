@@ -1,9 +1,10 @@
 import { isExpiringSoon, isPastExpiry } from "../shared/format";
-import type { GovernanceLayer, ProposalStatus, ProposalSummary } from "../shared/types";
+import type { GovernanceLayer, ProposalSummary } from "../shared/types";
+import { proposalState, type ProposalState } from "./present";
 
 export interface ProposalFilters {
   layer: "all" | GovernanceLayer;
-  status: "all" | ProposalStatus;
+  status: "all" | ProposalState;
   type: "all" | string;
   needsVote: boolean;
   emergency: boolean;
@@ -24,7 +25,7 @@ export const DEFAULT_FILTERS: ProposalFilters = {
 export function matchesFilters(proposal: ProposalSummary, filters: ProposalFilters): boolean {
   return (
     matchesFacet(filters.layer, proposal.layer) &&
-    matchesFacet(filters.status, proposal.status) &&
+    matchesFacet(filters.status, proposalState(proposal)) &&
     matchesFacet(filters.type, proposal.type) &&
     matchesToggles(proposal, filters) &&
     matchesSearch(proposal, filters.search)
@@ -53,6 +54,8 @@ function matchesSearch(proposal: ProposalSummary, search: string): boolean {
     proposal.layer
   ]
     .join(" ")
+    // Amounts in titles are grouped; people search for the plain number.
+    .replaceAll("\u202f", "")
     .toLowerCase();
   return haystack.includes(needle);
 }

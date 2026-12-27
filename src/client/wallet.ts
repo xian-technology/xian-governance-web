@@ -179,6 +179,17 @@ export function voteCallFor(
   };
 }
 
+export type PayoutAction = "pay" | "cancel";
+
+/** The treasury is always the contract `dao`; `validators` imports it by this name. */
+export function payoutCallFor(action: PayoutAction, proposalId: number) {
+  return {
+    contract: "dao",
+    function: action === "pay" ? "pay" : "cancel_payout",
+    kwargs: { proposal_id: proposalId }
+  };
+}
+
 function expireCallFor(
   layer: GovernanceLayer,
   proposalId: number,

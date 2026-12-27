@@ -35,9 +35,10 @@ connected wallet, either the browser extension or a phone through WalletConnect.
 
 | Page | What it does |
 | --- | --- |
-| Overview | what needs your vote (or, without a wallet, what is open), the state of the network, the next scheduled state patch and recent activity |
+| Overview | what needs your vote, which payouts wait and who can still cancel them (or, without a wallet, what is open), the state of the network, the next scheduled state patch and recent activity |
 | Proposals | protocol and validator proposals in one list, with filters for layer, status, type, needs my vote, emergency and expiring soon, and a text search |
-| Proposal | one address per proposal, for sharing: quorum track, effect and risk preview, who voted and who may, references, raw payload, and the yes, no and expire actions |
+| Proposal | one address per proposal, for sharing: quorum track, effect and risk preview, who voted and who may, references, raw payload, and the yes, no and expire actions; for a treasury payout also where it stands, with **Pay out** and **Cancel payout** |
+| Treasury | what the treasury holds, then waiting, paid and cancelled payouts |
 | New proposal | a form for contract calls, state patches and all validator votes, with local checks, a preview of the exact call and a simulation before signing |
 | Validators | active, candidate and past validators with power, bonds, delegation, unbonds, rewards, jail, slashing and evidence |
 | State patches | scheduled patches, and a check of pasted bundle JSON against the hash on the chain |
