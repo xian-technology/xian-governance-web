@@ -17,13 +17,13 @@ export async function prepareVoteRetry(
   }
   const call = voteCallFor(current.layer, current.proposalId, support, contracts);
   const simulation = await simulate(networkId, { sender: account, ...call });
-  return { ...call, chiSupplied: retryChi(simulation) };
+  return { ...call, chiSupplied: retryChi(simulation, call) };
 }
 
-function retryChi(simulation: Record<string, unknown>): number {
+function retryChi(simulation: Record<string, unknown>, call: { contract: string; function: string }): number {
   const chi = simulation.chi_used;
   if (typeof chi !== "number" || !Number.isSafeInteger(chi) || chi < 0) {
     throw new Error("Vote simulation returned an invalid chi estimate.");
   }
-  return chiToSupply(chi);
+  return chiToSupply(chi, undefined, call);
 }
