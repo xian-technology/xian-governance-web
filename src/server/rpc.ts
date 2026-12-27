@@ -6,8 +6,8 @@ import type {
   XianRecentEventsResult
 } from "@xian-tech/client";
 
-import { exactInteger, isRecord } from "../shared/format.js";
-import type { ChainStatus, NetworkConfig, Receipt } from "../shared/types.js";
+import { amountValue, asString, exactInteger, isRecord } from "../shared/format.js";
+import type { ChainStatus, Holding, NetworkConfig, Receipt } from "../shared/types.js";
 
 const READ_RETRY_DELAYS_MS = [250, 750];
 const UNANSWERED_MESSAGE =
@@ -37,6 +37,7 @@ export class XianReadClient {
           ? nodeInfo.network
           : this.network.chainId ?? null,
       latestHeight: exactInteger(syncInfo.latest_block_height),
+      latestBlockTime: asString(syncInfo.latest_block_time),
       catchingUp:
         typeof syncInfo.catching_up === "boolean" ? syncInfo.catching_up : null,
       nodeMoniker:
@@ -79,6 +80,33 @@ export class XianReadClient {
     return (await withReadRetry(() =>
       this.client.getState(contract, variable, keys),
     )) as T | null;
+  }
+
+  tokenBalance(token: string, holder: string): Promise<unknown> {
+    return withReadRetry(() => this.client.getBalance(holder, { contract: token }));
+  }
+
+  /** The first balances of `holder` in the index and how many there are; null when the node keeps no index. */
+  async indexedHoldings(holder: string): Promise<{ holdings: Holding[]; total: number } | null> {
+    const { available, items, total } = await withReadRetry(() => this.client.getTokenBalances(holder));
+    if (!available) return null;
+    const holdings = items.map(({ contract, symbol, balance }) => ({
+      token: contract, symbol: asString(symbol), balance: amountValue(balance)
+    }));
+    return { holdings, total };
+  }
+
+  async contractMethods(contract: string): Promise<string[]> {
+    const methods = await withReadRetry(() => this.client.getContractMethods(contract));
+    return methods.map(({ name }) => name);
+  }
+
+  async contractExists(contract: string): Promise<boolean> {
+    return (await withReadRetry(() => this.client.getContractSource(contract))) !== null;
+  }
+
+  nextNonce(address: string): Promise<number | bigint> {
+    return withReadRetry(() => this.client.getNonce(address));
   }
 
   async abciValue<T = unknown>(path: string): Promise<T | null> {

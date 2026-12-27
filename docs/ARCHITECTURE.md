@@ -113,8 +113,8 @@ future work for very large lifetime registries.
 
 The console selects `xian_vm_v2`. In contract-call kwargs and validator-vote
 JSON, write decimal and integer literals directly. The preview, simulator and
-wallet receive the same exact values. A fractional DAO payout can use
-`{"contract_name":"currency","amount":0.000000000000000000000000000001,"to":"..."}`.
+wallet receive the same exact values. The amount of a treasury payout has its own
+field and keeps all 30 decimal places.
 Large integers use `__big_int__` and decimals use `__fixed__` in the call preview.
 The four reward shares must sum to exactly one at the VM’s 30-place scale.
 A chi cost change takes a positive integer of at most 61 digits in chi per XIAN.
@@ -127,6 +127,18 @@ Contract datetime strings without an offset represent UTC. The API adds an
 explicit `Z` to these timestamps, preserving their microseconds, so proposal
 expiry and validator lifecycle times have the same instant in every timezone.
 Offset-aware timestamps retain their supplied offset; absent times remain null.
+
+## Treasury Payouts
+
+An approved `dao_payout` waits in the `dao` contract, which keeps its amount, recipient,
+date and status in `payouts:<proposal id>`. The service reads this record with every
+payout proposal, so list, overview and proposal page agree. A payout without a record on
+an approved vote was paid at once, as networks did before the wait existed. A node that
+does not answer is an error and never counts as "no payout".
+
+Whether a payout is due follows the time of the latest block, not the clock of the
+browser. Token balances come from the index; without one, the page shows XIAN and every
+token that a proposal names, read from the state.
 
 ## State-Patch Hashes
 

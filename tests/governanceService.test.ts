@@ -96,7 +96,7 @@ it("returns the full consensus timestamp and sums validator weights as integers"
   vi.spyOn(XianReadClient.prototype, "getState").mockImplementation(async (_contract, name) =>
     name === "proposal_count" ? 1 : 0);
   vi.spyOn(XianReadClient.prototype, "getChainStatus").mockResolvedValue({
-    chainId: "local", latestHeight: 1, catchingUp: false, nodeMoniker: "local"
+    chainId: "local", latestHeight: 1, latestBlockTime: null, catchingUp: false, nodeMoniker: "local"
   });
   vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) => {
     if (method === "get_proposal") return { kind: "state_patch", patch_id: "patch-1" };
@@ -150,7 +150,7 @@ it("closes voting on a state patch once its activation height is reached", async
   });
   const status = vi.spyOn(XianReadClient.prototype, "getChainStatus");
   for (const [height, eligible] of [[9, true], [10, false], [11, false]] as const) {
-    status.mockResolvedValue({ chainId: "local", latestHeight: height, catchingUp: false, nodeMoniker: null });
+    status.mockResolvedValue({ chainId: "local", latestHeight: height, latestBlockTime: null, catchingUp: false, nodeMoniker: null });
     const service = new GovernanceService([network]);
     expect((await service.proposal("local", "protocol", 1, "me"))?.viewer?.eligible).toBe(eligible);
     expect((await service.proposals("local", "me")).proposals[0]?.viewer?.eligible).toBe(eligible);
@@ -184,7 +184,7 @@ it("reads only the viewer's own vote for each listed proposal", async () => {
     governanceContract: "governance", membershipContract: "validators" };
   const members = Array.from({ length: 50 }, (_, index) => `member-${index}`);
   vi.spyOn(XianReadClient.prototype, "getChainStatus").mockResolvedValue(
-    { chainId: "local", latestHeight: 1, catchingUp: false, nodeMoniker: null });
+    { chainId: "local", latestHeight: 1, latestBlockTime: null, catchingUp: false, nodeMoniker: null });
   vi.spyOn(XianReadClient.prototype, "recentEvents").mockRejectedValue(new Error("no bds"));
   vi.spyOn(XianReadClient.prototype, "scanKeySuffixes").mockResolvedValue(members);
   const getState = vi.spyOn(XianReadClient.prototype, "getState").mockImplementation(async (_contract, name, keys) =>
@@ -229,7 +229,7 @@ it("keeps an open non-patch proposal votable at any chain height", async () => {
   vi.spyOn(XianReadClient.prototype, "call").mockImplementation(async (_contract, method) =>
     method === "get_proposal" ? { kind: "contract_call", status: "pending", activation_height: 10 } : []);
   vi.spyOn(XianReadClient.prototype, "getChainStatus").mockResolvedValue(
-    { chainId: "local", latestHeight: 50, catchingUp: false, nodeMoniker: null });
+    { chainId: "local", latestHeight: 50, latestBlockTime: null, catchingUp: false, nodeMoniker: null });
   const service = new GovernanceService([network]);
   const proposal = await service.proposal("local", "protocol", 1, "me");
   expect(proposal?.viewer).toMatchObject({ eligible: true, weight: 5 });

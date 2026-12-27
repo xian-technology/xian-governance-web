@@ -8,6 +8,12 @@ export function shortAddress(value: string | null | undefined, size = 6): string
   return `${value.slice(0, size)}...${value.slice(-size)}`;
 }
 
+export const NATIVE_TOKEN = "currency";
+
+/** The two kinds of names that can hold tokens: a contract, or the address of an account. */
+export const CONTRACT_OR_ACCOUNT = /^(?:[a-z][a-z0-9_]*|[0-9a-f]{64})$/;
+export const CONTRACT_NAME = /^[a-z][a-z0-9_]*$/;
+
 /** JSON-safe form of an integer returned by the V2 client or BDS. */
 export function exactInteger(value: unknown): number | string | null {
   if (isRecord(value)) value = value.__big_int__;
@@ -28,6 +34,18 @@ export function amountValue(value: unknown): number | string | null {
   return typeof value === "string" ? value : exactInteger(value);
 }
 
+/** Group the integer digits with thin spaces; the digits themselves never change. */
+export function formatAmount(value: number | string | bigint | null | undefined): string {
+  if (value == null) return "—";
+  const [integer, ...fraction] = String(value).split(".");
+  return [integer!.replace(/\B(?=(\d{3})+$)/g, "\u202f"), ...fraction].join(".");
+}
+
+/** A token by the name nobody else can use: its contract, or XIAN for the one of the network. */
+export function tokenName(contract: string): string {
+  return contract === NATIVE_TOKEN ? "XIAN" : contract;
+}
+
 export function positiveAmount(value: number | string | null | undefined): boolean {
   const text = String(value ?? "0");
   return !text.startsWith("-") && /[1-9]/.test(text);
@@ -40,6 +58,26 @@ export function timestampMicros(value: string | null | undefined): bigint | null
   // Date.parse resolves offsets but truncates fractional seconds to milliseconds.
   const fraction = /\d{2}:\d{2}:\d{2}\.(\d+)/.exec(value)?.[1] ?? "";
   return BigInt(milliseconds) * 1_000n + BigInt(fraction.padEnd(6, "0").slice(3, 6));
+}
+
+/** The ISO form of a contract's UTC time. */
+export function normalizeDate(value: unknown): string | null {
+  if (typeof value === "string") {
+    const utc = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)$/.exec(value);
+    return utc ? `${utc[1]}T${utc[2]}Z` : value;
+  }
+  if (isRecord(value) && Array.isArray(value.__time__)) {
+    const [year, month, day, hour, minute, second, microsecond] = value.__time__;
+    const fraction = microsecond ? `.${String(microsecond).padStart(6, "0")}` : "";
+    return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(
+      second,
+    )}${fraction}Z`;
+  }
+  return null;
+}
+
+function pad(value: unknown): string {
+  return String(value ?? 0).padStart(2, "0");
 }
 
 /** True once an ISO expiry timestamp has been reached (the chain rejects votes from then on). */
@@ -160,8 +198,9 @@ function policySummary(arg: unknown): string {
 }
 
 function daoPayoutTitle(arg: unknown): string {
-  if (!isRecord(arg)) return "DAO payout";
-  return `DAO payout of ${asScalar(arg.amount)} ${asScalar(arg.contract_name)} to ${shortAddress(asString(arg.to))}`;
+  if (!isRecord(arg)) return "Treasury payout";
+  const amount = `${formatAmount(amountValue(arg.amount))} ${tokenName(asScalar(arg.contract_name))}`;
+  return `Treasury payout of ${amount} to ${shortAddress(asString(arg.to))}`;
 }
 
 function argMember(arg: unknown): string | null {

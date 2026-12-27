@@ -31,6 +31,8 @@ export interface NetworkConfig {
 export interface ChainStatus {
   chainId: string | null;
   latestHeight: number | string | null;
+  /** The clock of the chain. Contracts compare their dates with it. */
+  latestBlockTime: string | null;
   catchingUp: boolean | null;
   nodeMoniker: string | null;
 }
@@ -107,6 +109,47 @@ export interface ProposalViewerState {
   isProposer: boolean;
 }
 
+export const PAYOUT_STATUSES = ["waiting", "paid", "cancelled"] as const;
+
+/** A payment from the treasury that an approved vote started and that waits before it can run. */
+export interface Payout {
+  status: (typeof PAYOUT_STATUSES)[number];
+  /** The contract of the token. */
+  token: string;
+  amount: number | string;
+  to: string;
+  payableAt: string;
+  /** Voting weight that cancelled so far, and how much of it cancels the payout. */
+  cancelledWeight: number | string;
+  cancellingWeight: number | string;
+  cancelledBy: string[];
+  /** Whether the treasury holds enough right now; null when that can't be read. */
+  covered: boolean | null;
+}
+
+export interface Holding {
+  /** The contract of the token. */
+  token: string;
+  /** What the token calls itself. Any contract can use any symbol. */
+  symbol: string | null;
+  balance: number | string | null;
+}
+
+export interface Treasury {
+  /** Approved payouts wait and can be cancelled. Older networks pay at once. */
+  waits: boolean;
+  /** Without an index the holdings are only XIAN and the tokens of proposed payouts. */
+  indexed: boolean;
+  holdings: Holding[];
+  /** Further tokens that the index knows and that are not in the list. */
+  unlisted: number;
+}
+
+export interface RecipientCheck {
+  kind: "account" | "contract";
+  known: boolean;
+}
+
 export interface GovernanceHistoryEvent {
   id?: number | null;
   layer: GovernanceLayer | "unknown";
@@ -148,6 +191,8 @@ export interface ProposalSummary {
   targetContract?: string | null;
   targetFunction?: string | null;
   arg?: unknown;
+  /** Only on an approved `dao_payout` whose payout waits, or waited, after the vote. */
+  payout?: Payout | null;
   historyAvailable?: boolean;
   lastEventAt?: string | null;
   lastTxHash?: string | null;

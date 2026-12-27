@@ -8,6 +8,7 @@ import {
   isExpiringSoon,
   isPastExpiry,
   isRecord,
+  normalizeDate,
   timestampMicros,
   titleFromPayload
 } from "../shared/format.js";
@@ -18,6 +19,7 @@ import type {
   GovernanceLayer,
   GovernanceOverview,
   GovernanceParameters,
+  Holding,
   NetworkConfig,
   NetworkPolicy,
   ProposalDetail,
@@ -25,14 +27,17 @@ import type {
   ProposalStatus,
   ProposalSummary,
   ProposalViewerState,
+  RecipientCheck,
   StatePatchListResponse,
   StatePatchRecord,
+  Treasury,
   ValidatorListResponse,
   ValidatorRecord,
   VoteRecord,
   Receipt
 } from "../shared/types.js";
 import { whenRefused, XianReadClient } from "./rpc.js";
+import { readHolding, readPayout, readRecipient, readTreasury, TREASURY } from "./treasury.js";
 import { inactiveValidators, readMembership, readValidatorRegistry } from "./validatorRegistry.js";
 
 /**
@@ -69,6 +74,13 @@ const VALIDATOR_EVENTS = [
   "ValidatorProposalRejected",
   "ValidatorProposalExpired"
 ] as const;
+
+const PAYOUT_EVENT = "TreasuryPayout";
+const PAYOUT_EVENT_TITLES: Record<string, string> = {
+  waiting: "Payout scheduled",
+  paid: "Paid out",
+  cancelled: "Payout cancelled"
+};
 
 const PROPOSAL_SUMMARY_CACHE_MS = 10_000;
 
@@ -295,6 +307,24 @@ export class GovernanceService {
       }),
     );
     return patches.filter((patch): patch is StatePatchRecord => patch !== null);
+  }
+
+  /** What the treasury holds, and how it pays. */
+  async treasury(networkId: string): Promise<Treasury> {
+    const proposals = await this.proposalDetails(networkId, { includeVotes: false });
+    const tokens = proposals
+      .filter(({ type }) => type === "dao_payout")
+      .map(({ arg }) => (isRecord(arg) ? asString(arg.contract_name) : null))
+      .filter((token) => token !== null);
+    return readTreasury(this.clientFor(networkId), tokens);
+  }
+
+  holding(networkId: string, token: string): Promise<Holding> {
+    return readHolding(this.clientFor(networkId), token);
+  }
+
+  recipient(networkId: string, name: string): Promise<RecipientCheck> {
+    return readRecipient(this.clientFor(networkId), name);
   }
 
   receipt(networkId: string, txHash: string): Promise<Receipt | null> {
@@ -565,13 +595,17 @@ export class GovernanceService {
       arg: raw.arg,
       payload: raw
     });
-    const history = includeHistory
-      ? await this.proposalHistory(networkId, "validator", proposalId)
-      : { available: false, events: [] };
+    const [payout, history] = await Promise.all([
+      readPayout(client, summary),
+      includeHistory
+        ? this.proposalHistory(networkId, "validator", proposalId, type)
+        : { available: false, events: [] }
+    ]);
     const historySummary = proposalHistorySummary(history.events, history.available);
     return {
       ...summary,
       ...historySummary,
+      payout,
       votes: mergeVoteHistory(votes, history.events, "validator", proposalId),
       timeline: history.events,
       payload: raw,
@@ -619,7 +653,8 @@ export class GovernanceService {
       const events = recent.items
         .filter((event) =>
           event.contract === network.governanceContract ||
-          event.contract === network.membershipContract
+          event.contract === network.membershipContract ||
+          event.contract === TREASURY
         )
         .map((event) =>
           normalizeHistoryEvent(
@@ -640,6 +675,7 @@ export class GovernanceService {
     networkId: string,
     layer: GovernanceLayer,
     proposalId: number,
+    type?: string,
   ): Promise<{ available: boolean; events: GovernanceHistoryEvent[] }> {
     // Skip the per-event query matrix when this node has already proven it
     // has no BDS event endpoints.
@@ -652,12 +688,14 @@ export class GovernanceService {
       layer === "protocol"
         ? network.governanceContract
         : network.membershipContract;
-    const eventNames = layer === "protocol" ? PROTOCOL_EVENTS : VALIDATOR_EVENTS;
+    const eventNames: [contract: string, event: string][] =
+      (layer === "protocol" ? PROTOCOL_EVENTS : VALIDATOR_EVENTS).map((event) => [contract, event]);
+    if (type === "dao_payout") eventNames.push([TREASURY, PAYOUT_EVENT]);
     let available = false;
     const events: GovernanceHistoryEvent[] = [];
-    for (const eventName of eventNames) {
+    for (const [emitter, eventName] of eventNames) {
       try {
-        const rawEvents = await client.listEvents(contract, eventName, { limit: 200 });
+        const rawEvents = await client.listEvents(emitter, eventName, { limit: 200 });
         available = true;
         for (const rawEvent of rawEvents) {
           const event = normalizeHistoryEvent(rawEvent, layer);
@@ -728,6 +766,7 @@ function historyEventTitle(
   // "ValidatorProposalApproved" reads "Approved", "StatePatchScheduled" reads "State patch scheduled".
   const change = eventName.replace(/^(Validator)?Proposal/, "");
   if (change === "Voted") return `Vote cast${suffix}`;
+  if (eventName === PAYOUT_EVENT) return (PAYOUT_EVENT_TITLES[String(data.status)] ?? "Treasury payout") + suffix;
   return change.replace(/\B[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`) + suffix;
 }
 
@@ -1095,21 +1134,6 @@ function normalizeStatus(value: unknown): ProposalStatus {
   return PROPOSAL_STATUSES.find((status) => status === value) ?? "unknown";
 }
 
-function normalizeDate(value: unknown): string | null {
-  if (typeof value === "string") {
-    const utc = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?)$/.exec(value);
-    return utc ? `${utc[1]}T${utc[2]}Z` : value;
-  }
-  if (isRecord(value) && Array.isArray(value.__time__)) {
-    const [year, month, day, hour, minute, second, microsecond] = value.__time__;
-    const fraction = microsecond ? `.${String(microsecond).padStart(6, "0")}` : "";
-    return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}:${pad(
-      second,
-    )}${fraction}Z`;
-  }
-  return null;
-}
-
 function maybeNumber(value: unknown): number | null {
   const parsed = asNumber(value, Number.NaN);
   return Number.isFinite(parsed) ? parsed : null;
@@ -1128,6 +1152,3 @@ function stringValues(value: unknown): string[] {
   return values;
 }
 
-function pad(value: unknown): string {
-  return String(value ?? 0).padStart(2, "0");
-}

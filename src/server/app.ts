@@ -4,7 +4,7 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isRecord } from "../shared/format.js";
+import { CONTRACT_OR_ACCOUNT, isRecord } from "../shared/format.js";
 import type { GovernanceLayer } from "../shared/types.js";
 import type { GovernanceService } from "./governanceService.js";
 
@@ -105,6 +105,18 @@ export function createApiApp(
     }),
   );
 
+  app.get("/api/networks/:networkId/treasury", asyncHandler(async (req, res) => {
+    res.json(await service.treasury(param(req, "networkId")));
+  }));
+
+  app.get("/api/networks/:networkId/treasury/tokens/:name", asyncHandler(async (req, res) => {
+    res.json(await service.holding(param(req, "networkId"), contractOrAccount(req)));
+  }));
+
+  app.get("/api/networks/:networkId/recipients/:name", asyncHandler(async (req, res) => {
+    res.json(await service.recipient(param(req, "networkId"), contractOrAccount(req)));
+  }));
+
   app.get("/api/networks/:networkId/transactions/:txHash", asyncHandler(async (req, res) => {
     const txHash = param(req, "txHash");
     if (!/^[0-9A-Fa-f]{64}$/.test(txHash)) {
@@ -137,7 +149,7 @@ export function createApiApp(
     const message = error instanceof Error ? error.message : "unknown error";
     const status = message.startsWith("unknown network")
       ? 404
-      : message.startsWith("unknown governance layer") || message === "invalid proposal ID"
+      : message.startsWith("unknown governance layer") || /^invalid (proposal ID|name)$/.test(message)
         ? 400
         : 502;
     if (status >= 500 && !exposeErrors) {
@@ -221,6 +233,13 @@ function readProposalId(req: express.Request): number {
   const value = Number(text);
   if (!/^\d+$/.test(text) || !Number.isSafeInteger(value)) throw new Error("invalid proposal ID");
   return value;
+}
+
+/** A name that goes into the path of a node query. */
+function contractOrAccount(req: express.Request): string {
+  const name = param(req, "name");
+  if (!CONTRACT_OR_ACCOUNT.test(name)) throw new Error("invalid name");
+  return name;
 }
 
 function param(req: express.Request, name: string): string {

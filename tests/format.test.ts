@@ -58,7 +58,7 @@ describe("titleFromPayload", () => {
       "Change registration fee to 0.25",
       "Change chi cost to 99999999999999999999",
       "Update policy (min_self_bond=1.5)",
-      "DAO payout of 1000.5 currency to abcdef...456789"
+      "Treasury payout of 1\u202f000.5 XIAN to abcdef...456789"
     ]);
   });
 
@@ -66,7 +66,7 @@ describe("titleFromPayload", () => {
     expect(titleFromPayload("validator_vote", "update_policy", { a: 1, b: 2, c: 3 })).toBe("Update policy (a=1, b=2, c=3)");
     expect(titleFromPayload("validator_vote", "update_policy", { a: 1, b: 2, c: 3, d: 4 }))
       .toBe("Update policy (a=1, b=2, c=3, 1 more)");
-    expect(titleFromPayload("validator_vote", "dao_payout", null)).toBe("DAO payout");
+    expect(titleFromPayload("validator_vote", "dao_payout", null)).toBe("Treasury payout");
   });
 
   it("says when a policy update changes more than the title shows", () => {

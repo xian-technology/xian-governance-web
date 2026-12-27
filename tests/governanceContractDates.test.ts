@@ -66,7 +66,7 @@ it.each([
   vi.spyOn(Date, "now").mockReturnValue(Date.parse(String(now)));
   vi.spyOn(XianReadClient.prototype, "getChainStatus").mockResolvedValue({
     chainId: "local",
-    latestHeight: 1,
+    latestHeight: 1, latestBlockTime: null,
     catchingUp: false,
     nodeMoniker: "local"
   });

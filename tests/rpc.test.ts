@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   listEvents: vi.fn(),
   getRecentEvents: vi.fn(),
   getTx: vi.fn(),
+  getBalance: vi.fn(),
+  getTokenBalances: vi.fn(),
+  getContractMethods: vi.fn(),
+  getContractSource: vi.fn(),
+  getNonce: vi.fn(),
   TxNotFoundError: class extends Error {}
 }));
 
@@ -21,6 +26,11 @@ vi.mock("@xian-tech/client", () => ({
     listEvents = mocks.listEvents;
     getRecentEvents = mocks.getRecentEvents;
     getTx = mocks.getTx;
+    getBalance = mocks.getBalance;
+    getTokenBalances = mocks.getTokenBalances;
+    getContractMethods = mocks.getContractMethods;
+    getContractSource = mocks.getContractSource;
+    getNonce = mocks.getNonce;
   }
 }));
 
@@ -86,6 +96,40 @@ describe("XianReadClient", () => {
       "ABCI query failed",
     );
     expect(mocks.call).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the clock of the chain, and none from a node that does not tell it", async () => {
+    mocks.getStatus.mockResolvedValueOnce({ result: { sync_info: { latest_block_time: "2027-01-08T12:00:00Z" } } });
+    mocks.getStatus.mockResolvedValueOnce({});
+    const client = new XianReadClient(network);
+    expect((await client.getChainStatus()).latestBlockTime).toBe("2027-01-08T12:00:00Z");
+    expect((await client.getChainStatus()).latestBlockTime).toBeNull();
+  });
+
+  it("asks for the balance, the code and the functions of a contract", async () => {
+    const client = new XianReadClient(network);
+    mocks.getBalance.mockResolvedValueOnce("7.5");
+    await expect(client.tokenBalance("con_usd", "dao")).resolves.toBe("7.5");
+    expect(mocks.getBalance).toHaveBeenCalledWith("dao", { contract: "con_usd" });
+    mocks.getContractMethods.mockResolvedValueOnce([{ name: "pay", arguments: [] }, { name: "cancel_payout", arguments: [] }]);
+    await expect(client.contractMethods("dao")).resolves.toEqual(["pay", "cancel_payout"]);
+    mocks.getContractSource.mockResolvedValueOnce("code").mockResolvedValueOnce(null);
+    await expect(client.contractExists("dao")).resolves.toBe(true);
+    await expect(client.contractExists("con_none")).resolves.toBe(false);
+    mocks.getNonce.mockResolvedValueOnce(4);
+    await expect(client.nextNonce("a")).resolves.toBe(4);
+  });
+
+  it("tells the holdings of the index from a node without one", async () => {
+    const client = new XianReadClient(network);
+    mocks.getTokenBalances.mockResolvedValueOnce({ available: false, items: [], total: 0 });
+    await expect(client.indexedHoldings("dao")).resolves.toBeNull();
+    mocks.getTokenBalances.mockResolvedValueOnce({
+      available: true, total: 120, items: [{ contract: "con_usd", symbol: "USD", balance: "8.25", name: null }]
+    });
+    await expect(client.indexedHoldings("dao")).resolves.toEqual({
+      total: 120, holdings: [{ token: "con_usd", symbol: "USD", balance: "8.25" }]
+    });
   });
 
   it("collects successive key pages until the final cursor", async () => {
