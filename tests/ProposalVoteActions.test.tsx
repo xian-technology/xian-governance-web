@@ -65,7 +65,7 @@ describe("governance vote retry", () => {
       method: "POST", body: JSON.stringify({ sender: "me", contract: "validators", function: "vote", kwargs: { proposal_id: 3, vote: "no" } })
     }));
     expect(sendCall).toHaveBeenLastCalledWith({ chainId: "chain-a", expectedSender: "me", contract: "validators", function: "vote",
-      kwargs: { proposal_id: 3, vote: "no" }, chiSupplied: 9039 }, { mode: "checktx", waitForTx: true });
+      kwargs: { proposal_id: 3, vote: "no" }, chiSupplied: 10439 }, { mode: "checktx", waitForTx: true });
     await waitFor(() => expect(props.onSuccess).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /vote again/i })).not.toBeInTheDocument();
   });
