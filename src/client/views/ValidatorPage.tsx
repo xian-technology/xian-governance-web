@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 
+import { positiveAmount } from "../../shared/format";
 import type { ValidatorRecord } from "../../shared/types";
 import { Empty, Fact, Facts, formatDateTime, Loading, PageHeader, Section } from "../components";
 import { useValidators } from "../console";
@@ -58,7 +59,11 @@ function Stake({ validator }: { validator: ValidatorRecord }) {
         <Fact label="Self bond">{formatAmount(validator.selfBond)}</Fact>
         <Fact label="Delegated">{formatAmount(validator.totalDelegated)}</Fact>
         <Fact label="Delegators">{formatAmount(validator.delegatorCount)}</Fact>
-        <Fact label="Registration bond">{formatAmount(validator.registrationBond)}</Fact>
+        {positiveAmount(validator.lockedBonus) ? (
+          <Fact label="Locked bonus">
+            {formatAmount(validator.lockedBonus)} until {date(validator.lockedBonusUntil)}
+          </Fact>
+        ) : null}
         <Fact label="Commission">{formatBps(validator.commissionBps)}</Fact>
         <Fact label="Pending unbonds">{formatAmount(validator.pendingUnbondCount ?? 0)}</Fact>
         <Fact label="Pending unbond total">{formatAmount(validator.pendingUnbondTotal ?? 0)}</Fact>

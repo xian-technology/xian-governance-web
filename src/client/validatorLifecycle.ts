@@ -67,7 +67,7 @@ function settledNextStep(validator: ValidatorRecord): string {
     return "Reconcile the evidence identifier, slash destination, affected stake, and incident record before closing the event.";
   }
   if (hasExited(validator)) {
-    return "Confirm the registration-bond refund and that every validator/delegator unbond is tracked to claim.";
+    return "Confirm that every validator/delegator unbond is tracked to claim. The unbond of the validator includes its registration payment.";
   }
   return "No validator-lifecycle action is indicated by the current on-chain record.";
 }

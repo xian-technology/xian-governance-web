@@ -76,11 +76,13 @@ it("keeps exact validator powers, bonds and slashed amounts through the API mode
   const units = 9007199254740993n;
   const fraction = "0.000000000000000000000000000001";
   const record = normalizeValidator({
-    account: "validator", power: units, self_bond: units, registration_bond: fraction,
+    account: "validator", power: units, self_bond: units, locked_bonus: fraction,
+    locked_bonus_until: { __time__: [2027, 11, 15, 0, 0, 0] },
     pending_unbond_total: units + 1n, total_slashed: fraction
   }, true);
   expect(JSON.parse(JSON.stringify(record))).toMatchObject({
-    power: String(units), selfBond: String(units), registrationBond: fraction,
+    power: String(units), selfBond: String(units), lockedBonus: fraction,
+    lockedBonusUntil: "2027-11-15T00:00:00Z",
     pendingUnbondTotal: String(units + 1n), totalSlashed: fraction
   });
 });

@@ -64,7 +64,9 @@ export interface ValidatorRecord {
   rewardKey?: string | null;
   networkEndpoint?: string | null;
   metadataUri?: string | null;
-  registrationBond?: number | string | null;
+  /** The part of the self bond that genesis gave and that still can't be taken out. */
+  lockedBonus?: number | string | null;
+  lockedBonusUntil?: string | null;
   selfBond?: number | string | null;
   totalDelegated?: number | string | null;
   totalBond?: number | string | null;

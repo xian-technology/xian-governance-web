@@ -147,7 +147,7 @@ export const VOTE_TYPE_SPECS: VoteTypeSpec[] = [
   {
     value: "change_registration_fee",
     label: "Change registration fee",
-    description: "Set the validator registration fee.",
+    description: "Set the payment for a registration. It becomes the first self bond of the validator.",
     shape: "scalar",
     scalar: {
       name: "fee",

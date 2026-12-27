@@ -286,6 +286,25 @@ describe("App", () => {
     expect(screen.getByText("Last evidence").parentElement).toHaveTextContent("—");
   });
 
+  it("shows the locked bonus of a first validator with its date", async () => {
+    changeResponse("/validators", (registry) => ({
+      ...registry,
+      active: [{ ...registry.active[0], lockedBonus: "500000", lockedBonusUntil: "2027-11-15T00:00:00Z" }]
+    }));
+    renderApp("/validators/node-active");
+    const bonus = (await screen.findByText("Locked bonus")).parentElement;
+    expect(bonus).toHaveTextContent(/500.?000 until .*2027/);
+  });
+
+  it.each([0, "0", null])("shows no bonus for %s", async (lockedBonus) => {
+    changeResponse("/validators", (registry) => ({
+      ...registry, active: [{ ...registry.active[0], lockedBonus }]
+    }));
+    renderApp("/validators/node-active");
+    expect(await screen.findByText("Self bond")).toBeInTheDocument();
+    expect(screen.queryByText("Locked bonus")).toBeNull();
+  });
+
   it("explains a validator link that leads nowhere", async () => {
     renderApp("/validators/unknown");
     expect(await screen.findByText("No validator is registered for this account.")).toBeInTheDocument();

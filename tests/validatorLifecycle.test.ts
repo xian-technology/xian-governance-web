@@ -18,7 +18,7 @@ describe("validator lifecycle guidance", () => {
     [{ active: false, status: "pending" }, "Awaiting admission", /governance approval/],
     [{ active: false, status: "approved", selectionEligibleAtLastRebalance: true }, "Eligible at rebalance", /next rebalance/],
     [{ active: false, status: "approved", eligibleAtEpoch: 9 }, "Not yet eligible", /epoch 9/],
-    [{ active: false, status: "withdrawn" }, null, /registration-bond refund/]
+    [{ active: false, status: "withdrawn" }, null, /includes its registration payment/]
   ])("%j", (patch, attention, nextStep) => {
     expect(validatorAttention(validator(patch))).toBe(attention);
     expect(validatorNextStep(validator(patch))).toMatch(nextStep);
