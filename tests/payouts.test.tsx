@@ -157,6 +157,15 @@ describe("the overview", () => {
     expect(await screen.findByText("Can run in 5 d")).toBeInTheDocument();
   });
 
+  it("gives no date before the wait has started, and lists that payout last", async () => {
+    payouts = [payout({ payableAt: null, amount: 7 }), payout({ payableAt: "2099-01-01T00:00:00Z", amount: 8 })];
+    open("/");
+    const rows = within(await screen.findByRole("list", { name: "Waiting payouts" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("h3")!.textContent)).toEqual(["8 XIAN", "7 XIAN"]);
+    expect(rows[1]).toHaveTextContent("The wait starts with the next block");
+    expect(rows[1]).not.toHaveTextContent(/Can run|since|Invalid|—/);
+  });
+
   it("does not count a finished payout among those somebody can cancel", async () => {
     account = ME;
     payouts = [payout({ status: "paid" }), payout({ status: "cancelled" })];
@@ -195,6 +204,15 @@ describe("the overview", () => {
 });
 
 describe("the proposal page", () => {
+  it("offers to cancel but not to pay before the wait has started", async () => {
+    account = ME;
+    payouts = [payout({ payableAt: null })];
+    open("/proposals/validator/1");
+    expect(await screen.findByRole("button", { name: "Cancel payout" })).toBeInTheDocument();
+    expect(screen.getByText(/The wait of seven days starts with the next block/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay out" })).not.toBeInTheDocument();
+  });
+
   it("says that an approved payout still waits and how much weight cancelled", async () => {
     payouts = [payout({ cancelledWeight: 10, cancelledBy: [OTHER] })];
     open("/proposals/validator/1");

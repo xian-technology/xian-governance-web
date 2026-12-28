@@ -1,13 +1,12 @@
 import { formatMoment } from "./components";
 import { useConsole } from "./console";
 import { Link } from "./Link";
-import {
-  cancelRight, chainNow, isDue, payoutAmount, type PayoutProposal
-} from "./payouts";
+import { cancelRight, chainNow, payoutAmount, type PayoutProposal } from "./payouts";
 import { timeUntil } from "./present";
 import { CancelTrack } from "./CancelTrack";
 import { proposalReference, proposalRoute, titleTransition } from "./ProposalRow";
-import { isExpiringSoon } from "../shared/format";
+import { isExpiringSoon, isPastExpiry } from "../shared/format";
+import type { Payout } from "../shared/types";
 
 /** Payouts that can still be cancelled, as prominent as votes that are open. */
 export function WaitingPayouts({ payouts }: { payouts: PayoutProposal[] }) {
@@ -40,17 +39,26 @@ function PayoutRow({ proposal }: { proposal: PayoutProposal }) {
 function Standing({ proposal }: { proposal: PayoutProposal }) {
   const now = chainNow(useConsole().overview?.chain);
   const { payout } = proposal;
-  const due = isDue(payout, now);
-  const urgent = due || isExpiringSoon(payout.payableAt, now);
   return (
     <div className="proposal-row-standing">
-      <strong className={urgent ? "payout-time soon" : "payout-time"}>
-        {due ? dueText(payout.covered) : `Can run in ${timeUntil(payout.payableAt, now)}`}
-      </strong>
-      <span className="payout-date">{due ? "since" : "from"} {formatMoment(payout.payableAt)}</span>
+      <PayoutTime payout={payout} now={now} />
       <CancelTrack payout={payout} />
       <CancelMark proposal={proposal} />
     </div>
+  );
+}
+
+function PayoutTime({ payout: { payableAt, covered }, now }: { payout: Payout; now: number }) {
+  if (payableAt === null) return <strong className="payout-time">The wait starts with the next block</strong>;
+  const due = isPastExpiry(payableAt, now);
+  const urgent = due || isExpiringSoon(payableAt, now);
+  return (
+    <>
+      <strong className={urgent ? "payout-time soon" : "payout-time"}>
+        {due ? dueText(covered) : `Can run in ${timeUntil(payableAt, now)}`}
+      </strong>
+      <span className="payout-date">{due ? "since" : "from"} {formatMoment(payableAt)}</span>
+    </>
   );
 }
 

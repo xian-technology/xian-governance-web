@@ -131,8 +131,10 @@ Offset-aware timestamps retain their supplied offset; absent times remain null.
 ## Treasury Payouts
 
 An approved `dao_payout` waits in the `dao` contract, which keeps its amount, recipient,
-date and status in `payouts:<proposal id>`. The service reads this record with every
-payout proposal, so list, overview and proposal page agree. A payout without a record on
+date and status in `payouts:<proposal id>`. The date in this row is only the earliest: the
+wait starts with the block after the approval, which comes much later when the chain halted
+in between. So the service asks `get_payout` with every payout proposal, which gives the
+exact date, or none in the block of the approval. List, overview and proposal page agree. A payout without a record on
 an approved vote was paid at once, as networks did before the wait existed. A node that
 does not answer is an error and never counts as "no payout".
 

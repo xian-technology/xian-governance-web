@@ -120,7 +120,8 @@ export interface Payout {
   token: string;
   amount: number | string;
   to: string;
-  payableAt: string;
+  /** When the wait ends; null until the block after the approval has started it. */
+  payableAt: string | null;
   /** Voting weight that cancelled so far, and how much of it cancels the payout. */
   cancelledWeight: number | string;
   cancellingWeight: number | string;

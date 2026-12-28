@@ -21,9 +21,9 @@ export async function readPayout(
 ): Promise<Payout | null> {
   if (proposal.type !== "dao_payout" || proposal.status !== "approved") return null;
   const id = String(proposal.proposalId);
-  const record = await client.getState(TREASURY, "payouts", [id]);
-  if (record === null) return null;
-  const payout = parsePayout(record);
+  if (await client.getState(TREASURY, "payouts", [id]) === null) return null;
+  // The stored date is only the earliest: the wait starts with the block after the approval.
+  const payout = parsePayout(await client.call(TREASURY, "get_payout", { proposal_id: proposal.proposalId }));
   const [cancelledWeight, cancelledBy, holding] = await Promise.all([
     client.getState(TREASURY, "cancel_weights", [id]),
     client.scanKeySuffixes(`${TREASURY}.has_cancelled:${id}:`).catch(whenRefused(() => [])),
@@ -48,7 +48,8 @@ function parsePayout(record: unknown): Pick<Payout, "status" | "token" | "amount
   const amount = amountValue(fields.amount);
   const to = asString(fields.to);
   const payableAt = normalizeDate(fields.payable_at);
-  if (!status || !token || amountUnits(amount) === null || !to || !payableAt) {
+  const dated = payableAt !== null || fields.payable_at === null;
+  if (!status || !token || amountUnits(amount) === null || !to || !dated) {
     throw new Error("unexpected payout record");
   }
   return { status, token, amount: amount!, to, payableAt };

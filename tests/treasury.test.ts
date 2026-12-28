@@ -19,6 +19,8 @@ let votes: Record<string, unknown>[];
 let methods: string[];
 let index: Awaited<ReturnType<XianReadClient["indexedHoldings"]>>;
 let unanswered: string[];
+/** What `get_payout` says about the date. The stored one is only the earliest. */
+let dueDates: Record<number, unknown>;
 
 function vote(overrides: Record<string, unknown> = {}) {
   return {
@@ -31,7 +33,7 @@ function vote(overrides: Record<string, unknown> = {}) {
 function payout(overrides: Record<string, unknown> = {}) {
   return {
     contract_name: "currency", amount: 100, to: ALICE, status: "waiting",
-    payable_at: { __time__: [2027, 1, 8, 0, 0, 0, 250000] }, ...overrides
+    payable_at: { __time__: [2027, 1, 7, 23, 59, 58, 0] }, ...overrides
   };
 }
 
@@ -41,6 +43,7 @@ beforeEach(() => {
   methods = ["schedule_payout", "pay", "cancel_payout", "get_payout"];
   index = null;
   unanswered = [];
+  dueDates = { 1: { __time__: [2027, 1, 8, 0, 0, 0, 250000] } };
   const read = XianReadClient.prototype;
   vi.spyOn(read, "getState").mockImplementation(async (contract, name, keys = []) => {
     const key = [`${contract}.${name}`, ...keys].join(":");
@@ -51,6 +54,10 @@ beforeEach(() => {
   vi.spyOn(read, "scanKeySuffixes").mockImplementation(async (prefix) =>
     Object.keys(state).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)));
   vi.spyOn(read, "call").mockImplementation(async (_contract, method, kwargs = {}) => {
+    if (method === "get_payout") {
+      if (unanswered.includes("get_payout")) throw new TransportError("request failed");
+      return { ...state[`dao.payouts:${kwargs.proposal_id}`] as object, payable_at: dueDates[Number(kwargs.proposal_id)] };
+    }
     if (method === "get_vote") return votes[Number(kwargs.proposal_id) - 1];
     if (method === "get_vote_records") return VOTERS.map((voter) => ({ voter, vote: "yes", weight: 10 }));
     return [];
@@ -86,6 +93,14 @@ it("shows a waiting payout with its exact date, its cancellations and whether th
   expect((await service().proposals("local")).proposals[0]?.payout).toEqual(expected);
 });
 
+it("takes the date from the contract, which counts the wait from the block after the approval", async () => {
+  dueDates[1] = { __time__: [2027, 1, 17, 0, 0, 0, 0] };
+  expect((await service().proposal("local", "validator", 1))?.payout?.payableAt).toBe("2027-01-17T00:00:00Z");
+  // In the block of the approval nobody knows the date yet.
+  dueDates[1] = null;
+  expect((await service().proposal("local", "validator", 1))?.payout).toMatchObject({ status: "waiting", payableAt: null });
+});
+
 it.each([
   { held: { __fixed__: "99.999999999999999999999999999999" }, covered: false },
   { held: 100, covered: true },
@@ -96,8 +111,8 @@ it.each([
   expect((await service().proposal("local", "validator", 1))?.payout?.covered).toBe(covered);
 });
 
-it("fails instead of hiding a payout that the node did not answer for", async () => {
-  unanswered = ["dao.payouts:1"];
+it.each(["dao.payouts:1", "get_payout"])("fails instead of hiding a payout when the node does not answer %s", async (question) => {
+  unanswered = [question];
   vi.useFakeTimers();
   const list = expect(service().proposals("local")).rejects.toThrow("request failed");
   await vi.runAllTimersAsync();
@@ -124,6 +139,9 @@ it("keeps showing the holdings while the index does not answer", async () => {
 
 it("fails on a payout record it can't read instead of showing a wrong one", async () => {
   state["dao.payouts:1"] = payout({ amount: null });
+  await expect(service().proposal("local", "validator", 1)).rejects.toThrow("unexpected payout record");
+  state["dao.payouts:1"] = payout();
+  dueDates[1] = undefined;
   await expect(service().proposal("local", "validator", 1)).rejects.toThrow("unexpected payout record");
 });
 

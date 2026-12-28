@@ -2,13 +2,13 @@ import { useMutation } from "@tanstack/react-query";
 import { UnconfirmedError, useToasts } from "@xian-tech/web-kit";
 import { useState, type ReactNode } from "react";
 
-import { tokenName } from "../shared/format";
+import { isPastExpiry, tokenName } from "../shared/format";
 import type { Payout } from "../shared/types";
 import { CancelTrack } from "./CancelTrack";
 import { CopyButton, formatMoment, SendingProblem } from "./components";
 import { useConsole, useRefreshProposals } from "./console";
 import {
-  cancelRight, chainNow, isDue, missingToCancel, payoutAmount, type PayoutProposal
+  cancelRight, chainNow, isDue, missingToCancel, PAYOUT_DELAY, payoutAmount, type PayoutProposal
 } from "./payouts";
 import { formatAmount, timeUntil } from "./present";
 import { payoutCallFor, resolveSigningChainId, sendGovernanceCall, type PayoutAction } from "./wallet";
@@ -48,14 +48,9 @@ function PayoutStanding({ payout, now }: { payout: Payout; now: number }) {
       </p>
     );
   }
-  const date = formatMoment(payout.payableAt);
-  const over = payout.covered === false ? "The wait is over." : "The wait is over. Any account can start the payout.";
   return (
     <>
-      <p className="ballot-line">
-        {isDue(payout, now) ? over : `Can run in ${timeUntil(payout.payableAt, now)}`}
-        <span>{isDue(payout, now) ? `It ended on ${date}.` : `Not before ${date}. Then any account can start it.`}</span>
-      </p>
+      <PayoutWait payout={payout} now={now} />
       {payout.covered === false ? (
         <div className="notice error">
           The treasury does not hold enough {tokenName(payout.token)}. The payout keeps waiting until it does.
@@ -63,6 +58,25 @@ function PayoutStanding({ payout, now }: { payout: Payout; now: number }) {
       ) : null}
       <CancelTrack payout={payout} />
     </>
+  );
+}
+
+function PayoutWait({ payout: { payableAt, covered }, now }: { payout: Payout; now: number }) {
+  if (payableAt === null) return <p className="ballot-line">The wait of {PAYOUT_DELAY} starts with the next block.</p>;
+  const date = formatMoment(payableAt);
+  if (!isPastExpiry(payableAt, now)) {
+    return (
+      <p className="ballot-line">
+        Can run in {timeUntil(payableAt, now)}
+        <span>Not before {date}. Then any account can start it.</span>
+      </p>
+    );
+  }
+  return (
+    <p className="ballot-line">
+      {covered === false ? "The wait is over." : "The wait is over. Any account can start the payout."}
+      <span>It ended on {date}.</span>
+    </p>
   );
 }
 

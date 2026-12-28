@@ -19,13 +19,18 @@ export function isDue({ payableAt }: Payout, now: number): boolean {
   return isPastExpiry(payableAt, now);
 }
 
+/** A payout whose wait has not started comes after all others. */
+function dueTime({ payableAt }: Payout): number {
+  return payableAt === null ? Number.MAX_VALUE : Date.parse(payableAt);
+}
+
 export type PayoutProposal = ProposalSummary & { payout: Payout };
 
 /** Every payout that can still run, the next one first. */
 export function waitingPayouts(proposals: ProposalSummary[]): PayoutProposal[] {
   return proposals
     .filter((proposal): proposal is PayoutProposal => proposal.payout?.status === "waiting")
-    .sort((left, right) => Date.parse(left.payout.payableAt) - Date.parse(right.payout.payableAt));
+    .sort((left, right) => dueTime(left.payout) - dueTime(right.payout));
 }
 
 /** What the connected account can do about a waiting payout, by its weight in the vote. */
