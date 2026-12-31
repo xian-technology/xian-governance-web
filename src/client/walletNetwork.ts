@@ -14,12 +14,20 @@ export function walletNetwork(networkId: string): WalletNetwork {
     },
     async waitForTx(txHash, { timeoutMs = 30_000, pollIntervalMs = 1000 }) {
       const deadline = Date.now() + timeoutMs;
-      while (Date.now() < deadline) {
-        const receipt = await getReceipt(networkId, txHash).catch(() => null);
-        if (receipt) return receipt;
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      const request = new AbortController();
+      const timer = setTimeout(() => request.abort(), timeoutMs);
+      try {
+        while (Date.now() < deadline) {
+          const receipt = await getReceipt(networkId, txHash, request.signal).catch(() => null);
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) break;
+          if (receipt) return receipt;
+          await new Promise((resolve) => setTimeout(resolve, Math.min(remaining, pollIntervalMs)));
+        }
+        throw new Error(`Transaction ${txHash} was not confirmed in time.`);
+      } finally {
+        clearTimeout(timer);
       }
-      throw new Error(`Transaction ${txHash} was not confirmed in time.`);
     }
   };
 }

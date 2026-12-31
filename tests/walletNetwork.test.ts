@@ -15,7 +15,10 @@ function serve(answers: Record<string, unknown[]>) {
   return fetched;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("the network a phone wallet is connected for", () => {
   it("has the chain ID the server reports for the chosen network", async () => {
@@ -41,5 +44,34 @@ describe("the network a phone wallet is connected for", () => {
     vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
 
     await expect(walletNetwork("local").waitForTx(HASH, { timeoutMs: 20, pollIntervalMs: 5 })).rejects.toThrow("not confirmed");
+  });
+
+  it("accepts a receipt until the last millisecond and clears the deadline", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => new Promise(resolve => {
+      setTimeout(() => resolve(Response.json({ receipt: RECEIPT })), 19);
+    }));
+    const waiting = walletNetwork("local").waitForTx(HASH, { timeoutMs: 20 });
+    await vi.advanceTimersByTimeAsync(19);
+    await expect(waiting).resolves.toEqual(RECEIPT);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["waiting for the server", "between polls"])("stops at the deadline while %s", async (phase) => {
+    vi.useFakeTimers();
+    const fetch = vi.fn((_path: string, options?: RequestInit) => {
+      if (phase === "between polls") return Promise.resolve(Response.json({ receipt: null }));
+      return new Promise<Response>((_, reject) => {
+        options?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const failed = vi.fn();
+    const waiting = walletNetwork("local").waitForTx(HASH, { timeoutMs: 20, pollIntervalMs: 1000 }).catch(failed);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining("not confirmed") }));
+    await waiting;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

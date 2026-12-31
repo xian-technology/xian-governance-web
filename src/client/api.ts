@@ -15,8 +15,8 @@ import type {
 } from "../shared/types";
 import { isRecord } from "../shared/format";
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = signal ? await fetch(path, { signal }) : await fetch(path);
   if (!response.ok) {
     throw new Error(`${path} returned ${response.status}`);
   }
@@ -98,8 +98,8 @@ export function getStatePatches(networkId: string) {
 }
 
 /** The receipt of a transaction, or null while the chain has not confirmed it. */
-export async function getReceipt(networkId: string, txHash: string) {
-  const { receipt } = await apiGet<{ receipt: Receipt | null }>(`/api/networks/${networkId}/transactions/${txHash}`);
+export async function getReceipt(networkId: string, txHash: string, signal?: AbortSignal) {
+  const { receipt } = await apiGet<{ receipt: Receipt | null }>(`/api/networks/${networkId}/transactions/${txHash}`, signal);
   return receipt;
 }
 
