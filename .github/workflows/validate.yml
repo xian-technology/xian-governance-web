@@ -21,21 +21,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-js
-          ref: f2c0b49474eade212ed9a5083bb705693a62c9a1
+          ref: 007af853996888f7c29e4882b6861b9f2ddf2dff
           path: xian-js
 
       - name: Checkout compiler workspace dependency
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 22ab2132786756321cb440b114a094a29ea2fb8d
+          ref: 5c6998e0dd119a7da67a0302a5e42aae7d2b4d96
           path: xian-contracting
 
       - name: Checkout workspace reporting tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-meta
-          ref: d5ec97e6b1a5164cd0308ccc7f34e912124a0866
+          ref: 77a7df3de753f96e1072dc46f534afcc0cec24f1
           path: xian-meta
 
       - name: Set up Python 3.14
