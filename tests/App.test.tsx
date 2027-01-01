@@ -477,7 +477,7 @@ describe("App", () => {
           }
           if (method !== "xian_sendCall") return accounts;
           const { intent } = params![0]!;
-          sent(intent);
+          await sent(intent);
           if (intent.kwargs.vote) recorded = intent.kwargs.vote as "yes" | "no";
           return { submitted: true, admission: "accepted", finalized: true, txHash: "f00d", receipt: { success: true } };
         }
@@ -522,6 +522,37 @@ describe("App", () => {
       expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         contract: "validators", function: "expire_vote", kwargs: { proposal_id: 1 }
       }));
+    });
+
+    it.each(["edit", "leave"])("preserves later work when a proposal is confirmed after I %s", async action => {
+      let confirm!: () => void;
+      sent.mockImplementationOnce(() => new Promise<void>(resolve => { confirm = resolve; }));
+      newProposal();
+      const topic = screen.getByRole("textbox", { name: /topic/i });
+      fireEvent.change(topic, { target: { value: "first idea" } });
+      await screen.findByRole("button", { name: "active-validator" });
+      fireEvent.click(screen.getByRole("button", { name: "Submit with wallet" }));
+      await waitFor(() => expect(sent).toHaveBeenCalledOnce());
+
+      if (action === "edit") fireEvent.change(topic, { target: { value: "second idea" } });
+      else openView("Overview");
+      confirm();
+
+      expect(await screen.findByText("Transaction f00d")).toBeInTheDocument();
+      if (action === "edit") expect(screen.getByRole("textbox", { name: /topic/i })).toHaveValue("second idea");
+      else expect(window.location.pathname).toBe("/");
+    });
+
+    it("keeps a wallet refusal with the proposal it concerns", async () => {
+      sent.mockRejectedValueOnce(new Error("user rejected the request"));
+      newProposal();
+      const topic = screen.getByRole("textbox", { name: /topic/i });
+      fireEvent.change(topic, { target: { value: "first idea" } });
+      await screen.findByRole("button", { name: "active-validator" });
+      fireEvent.click(screen.getByRole("button", { name: "Submit with wallet" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("You declined this in your wallet.");
+      fireEvent.change(topic, { target: { value: "second idea" } });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("confirms a submitted proposal on the proposal list", async () => {

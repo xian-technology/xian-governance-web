@@ -78,7 +78,11 @@ Set the wallet to the same chain ID and RPC URL before you vote or propose.
 - A confirmed vote that ran out of chi offers **Vote again**. It checks eligibility,
   simulates the same choice and asks the wallet again, with the estimate plus the 2-chi
   margin. The fee of the failed transaction stays charged. Uncertain results are never
-  retried automatically.
+  retried automatically. If the refreshed proposal has a different network,
+  layer or number, the console stops before asking the wallet to vote again.
+- You can edit the next proposal while the wallet confirms the last one.
+  A late confirmation still shows the transaction hash and leaves the new
+  draft or page open.
 - **Update policy** can limit voting power. The policy view marks
   downtime settings as inactive on Malachite, and the form leaves them out.
 - Write amounts and integers directly in JSON arguments; the preview, the simulator and

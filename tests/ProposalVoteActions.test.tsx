@@ -123,6 +123,19 @@ describe("governance vote retry", () => {
     expect(container.querySelector(".stamp")).not.toHaveClass("fresh");
   });
 
+  it.each([{ proposalId: 4 }, { layer: "protocol" }, { networkId: "other" }])(
+    "stops before simulating a retry for another proposal %j", async mismatch => {
+      const { sendCall } = setup();
+      const retry = await failVote(false);
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ...proposal, ...mismatch })));
+      fireEvent.click(retry);
+      await waitFor(() => expect(screen.queryByText(/Approve the vote in your wallet/)).not.toBeInTheDocument());
+      expect(sendCall).toHaveBeenCalledOnce();
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(await screen.findByRole("alert")).toHaveTextContent(/different proposal/i);
+    }
+  );
+
   it("refuses a retry when the latest proposal is no longer votable", async () => {
     const { sendCall } = setup();
     const retry = await failVote();

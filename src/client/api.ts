@@ -61,15 +61,19 @@ export function getHistory(networkId: string) {
   return apiGet<GovernanceHistoryResponse>(`/api/networks/${networkId}/history`);
 }
 
-export function getProposal(
+export async function getProposal(
   networkId: string,
   layer: GovernanceLayer,
   proposalId: number,
   account?: string | null,
 ) {
-  return apiGet<ProposalDetail>(
+  const proposal = await apiGet<ProposalDetail>(
     `/api/networks/${networkId}/proposals/${layer}/${proposalId}${accountQuery(account)}`,
   );
+  if (proposal.networkId !== networkId || proposal.layer !== layer || proposal.proposalId !== proposalId) {
+    throw new Error("The server returned a different proposal. Refresh before voting.");
+  }
+  return proposal;
 }
 
 function accountQuery(account?: string | null): string {

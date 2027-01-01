@@ -1,10 +1,10 @@
 import { useToasts } from "@xian-tech/web-kit";
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { simulate } from "./api";
 import { CopyButton, PageHeader, SendingProblem } from "./components";
-import { useConsole, useRefreshProposals } from "./console";
+import { type ConsoleSession, useConsole, useRefreshProposals } from "./console";
 import { PayoutNotes, payoutRequest, PayoutTiming, usePayoutNotes } from "./PayoutChecks";
 import type { PayoutNote } from "./payouts";
 import { formatAmount } from "./present";
@@ -134,35 +134,43 @@ function useSimulation(call: ProposalCall | null) {
   return { run, running, outcome: finished?.key === key ? finished.outcome : null };
 }
 
+async function sendProposal({ wallet, overview }: ConsoleSession, intent: ProposalCall) {
+  if (!wallet.wallet || !wallet.account) throw new Error("Connect a wallet first.");
+  const chainId = resolveSigningChainId(wallet.chainId, overview?.chain.chainId);
+  return sendGovernanceCall(wallet.wallet, { chainId, expectedSender: wallet.account, ...intent });
+}
+
 function useSubmission(call: ProposalCall | null) {
-  const { wallet, overview } = useConsole();
+  const session = useConsole();
+  const { networkId, wallet, overview } = session;
   const refresh = useRefreshProposals();
   const { push } = useToasts();
   const [signing, setSigning] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function send(intent: ProposalCall) {
-    if (!wallet.wallet || !wallet.account) throw new Error("Connect a wallet first.");
-    const chainId = resolveSigningChainId(wallet.chainId, overview?.chain.chainId);
-    return sendGovernanceCall(wallet.wallet, { chainId, expectedSender: wallet.account, ...intent });
-  }
+  const [failure, setFailure] = useState<{ scope: string; error: unknown } | null>(null);
+  const scope = JSON.stringify([networkId, overview?.chain.chainId, wallet.account, wallet.chainId, call]);
+  // Approval can arrive after the author has started another draft or left the page.
+  const current = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    current.current = scope;
+    return () => { current.current = null; };
+  }, [scope]);
 
   async function submit() {
     if (!call) return;
-    setError(null);
+    setFailure(null);
     setSigning(true);
     try {
-      const { txHash } = await send(call);
+      const { txHash } = await sendProposal(session, call);
       push({ kind: "success", title: "Proposal submitted", message: `Transaction ${txHash ?? "confirmed"}` });
       void refresh();
-      navigate({ view: "proposals" });
+      if (current.current === scope) navigate({ view: "proposals" });
     } catch (caught) {
-      setError(caught);
+      setFailure({ scope, error: caught });
     } finally {
       setSigning(false);
     }
   }
-  return { submit, signing, error };
+  return { submit, signing, error: failure?.scope === scope ? failure.error : null };
 }
 
 function messageOf(error: unknown, fallback: string): string {
