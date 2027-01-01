@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-meta
-          ref: 77a7df3de753f96e1072dc46f534afcc0cec24f1
+          ref: c7e0075ad4d6b4f272d4cb603d900fa93846b14a
           path: xian-meta
 
       - name: Set up Python 3.14
